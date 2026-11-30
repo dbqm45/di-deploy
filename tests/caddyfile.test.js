@@ -1,0 +1,51 @@
+// The Caddyfile decides what is public. Caddy runs `handle` before `respond` whatever the order in the file, so every
+// rule must be a handle block (a bare respond next to a catch-all never answers: dbqm45/di-identity#16).
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const text = fs.readFileSync(path.join(__dirname, '..', 'Caddyfile'), 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+
+/** Site blocks by their address placeholder, e.g. { ID_DOMAIN: '…body…' }. */
+const sites = Object.fromEntries([...text.matchAll(/^\{\$([A-Z_]+)\} \{\n([\s\S]*?)^\}/gm)].map((m) => [m[1], m[2]]));
+
+/** Where a request path goes on a site: the first directive of the first handle block that takes it. */
+function route(site, p) {
+    const body = sites[site];
+    const matchers = Object.fromEntries([...body.matchAll(/^\s*@(\w+)\s+path\s+(.+)$/gm)].map((m) => [m[1], m[2].trim().split(/\s+/)]));
+    const takes = (pattern) => (pattern.endsWith('/*') ? p.startsWith(pattern.slice(0, -1)) : p === pattern);
+    for (const m of body.matchAll(/^\s*handle(?:\s+@(\w+))?\s*\{\s*\n\s*([^\n]+)/gm)) {
+        if (!m[1] || (matchers[m[1]] || []).some(takes)) return m[2].trim();
+    }
+    return '';
+}
+
+test('one site per app, each answering only through handle blocks', () => {
+    assert.deepStrictEqual(Object.keys(sites).sort(), ['CHANNELS_DOMAIN', 'ID_DOMAIN', 'MCP_DOMAIN', 'PDI_DOMAIN', 'SHIPSCOPE_DOMAIN']);
+    for (const [site, body] of Object.entries(sites)) {
+        assert.doesNotMatch(body, /^\t(respond|reverse_proxy)\b/m, `${site}: no directive outside a handle`);
+        assert.strictEqual([...body.matchAll(/^\thandle \{/gm)].length, 1, `${site}: one catch-all`);
+    }
+});
+
+test('identity: Keycloak admin paths and the master realm never reach Keycloak', () => {
+    for (const p of ['/admin/master/console/', '/admin/realms/suite/users']) assert.strictEqual(route('ID_DOMAIN', p), 'reverse_proxy identity:3000', p);
+    for (const p of ['/realms/master', '/realms/master/protocol/openid-connect/token']) assert.strictEqual(route('ID_DOMAIN', p), 'respond 404', p);
+    assert.strictEqual(route('ID_DOMAIN', '/realms/suite/protocol/openid-connect/token'), 'reverse_proxy keycloak:8080');
+    for (const p of ['/health', '/api/people', '/admin', '/admin/login']) assert.strictEqual(route('ID_DOMAIN', p), 'reverse_proxy identity:3000', p);
+});
+
+test('each app site goes to its service and port from compose.yaml', () => {
+    const compose = fs.readFileSync(path.join(__dirname, '..', 'compose.yaml'), 'utf8');
+    const expected = { SHIPSCOPE_DOMAIN: 'shipscope-web:3000', PDI_DOMAIN: 'pdi-receiver:8787', MCP_DOMAIN: 'pdi-mcp:8790', CHANNELS_DOMAIN: 'channels:3100' };
+    for (const [site, upstream] of Object.entries(expected)) {
+        assert.strictEqual(route(site, '/'), `reverse_proxy ${upstream}`, site);
+        assert.match(compose, new RegExp(`^ {2}${upstream.split(':')[0]}:`, 'm'), `${upstream} is a compose service`);
+    }
+});
+
+test('local certificates only through CADDY_GLOBAL_OPTIONS (empty on a server)', () => {
+    assert.match(text, /^\{\n\t\{\$CADDY_GLOBAL_OPTIONS\}\n\}/m);
+    assert.doesNotMatch(text, /local_certs|tls internal/);
+});

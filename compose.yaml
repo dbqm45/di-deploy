@@ -1,0 +1,189 @@
+# Delivery Intelligence Suite on one machine: Caddy (TLS, one subdomain per app), one Postgres with a database and
+# role per app, and the apps from their own images. README.md has the steps; tests/compose.test.js checks this file.
+#
+# Images are built from the product repositories cloned next to this one (SRC, default ..); the image tags name
+# what runs. Secrets: .env (domains, database passwords) and env/<app>.env, never committed.
+name: di-suite
+
+x-app: &app
+  restart: unless-stopped
+  networks: [suite]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ID_DOMAIN: ${ID_DOMAIN:?set ID_DOMAIN in .env}
+      SHIPSCOPE_DOMAIN: ${SHIPSCOPE_DOMAIN:?set SHIPSCOPE_DOMAIN in .env}
+      PDI_DOMAIN: ${PDI_DOMAIN:?set PDI_DOMAIN in .env}
+      MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in .env}
+      CHANNELS_DOMAIN: ${CHANNELS_DOMAIN:?set CHANNELS_DOMAIN in .env}
+      CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      suite:
+        # Apps read the suite's issuer at https://ID_DOMAIN; inside this network the name is Caddy itself, so the
+        # request does not leave the machine and come back through its public address.
+        aliases: ["${ID_DOMAIN}"]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env}
+      SHIPSCOPE_DB_PASSWORD: ${SHIPSCOPE_DB_PASSWORD:?set SHIPSCOPE_DB_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-suite.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [suite]
+
+  # --- DI Identity: Keycloak (realm suite) and the di-identity service ---
+  keycloak:
+    <<: *app
+    image: keycloak/keycloak:26.4
+    command: start
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://${ID_DOMAIN}
+      # Not public (Caddyfile): the admin console through an SSH tunnel at this address (README.md).
+      KC_HOSTNAME_ADMIN: ${KEYCLOAK_ADMIN_URL:-http://localhost:8080}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set KEYCLOAK_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  identity:
+    <<: *app
+    build: ${SRC:-..}/di-identity
+    image: di-identity:${DI_IDENTITY_TAG:-local}
+    env_file: env/identity.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD}@db:5432/identity
+      DATABASE_SSL: "false"
+      OIDC_ISSUER: https://${ID_DOMAIN}/realms/suite
+      OIDC_AUDIENCE: di-identity
+      KEYCLOAK_URL: http://keycloak:8080
+      ADMIN_PUBLIC_URL: https://${ID_DOMAIN}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Administration commands of di-identity (configure, secrets, org, role, agent); not a running service.
+  identity-admin:
+    image: di-identity:${DI_IDENTITY_TAG:-local}
+    profiles: [admin]
+    env_file: env/identity.env
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    entrypoint: ["node", "src/cli.ts"]
+    # Public JWKs of suite agents for `agent create --key agent-keys/<name>.jwk.json`; private keys never here.
+    volumes:
+      - ./agent-keys:/app/agent-keys:ro
+    networks: [suite]
+
+  # --- DI Release (ShipScope): migrations once, then web and worker ---
+  shipscope-migrate:
+    build: ${SRC:-..}/evdt-service-shipscope
+    image: shipscope:${SHIPSCOPE_TAG:-local}
+    environment: &shipscope-db
+      DATABASE_URL: postgres://shipscope_app:${SHIPSCOPE_DB_PASSWORD}@db:5432/shipscope
+      DATABASE_SSL: "false"
+    command: ["node", "server/scripts/migrate.js"]
+    restart: "no"
+    networks: [suite]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  shipscope-web:
+    <<: *app
+    image: shipscope:${SHIPSCOPE_TAG:-local}
+    env_file: env/shipscope.env
+    environment:
+      <<: *shipscope-db
+      PUBLIC_BASE_URL: https://${SHIPSCOPE_DOMAIN}
+    depends_on:
+      shipscope-migrate:
+        condition: service_completed_successfully
+
+  shipscope-worker:
+    <<: *app
+    image: shipscope:${SHIPSCOPE_TAG:-local}
+    # The worker alone also reads the private sealing key (env/shipscope-worker.env).
+    env_file: [env/shipscope.env, env/shipscope-worker.env]
+    environment:
+      <<: *shipscope-db
+      PUBLIC_BASE_URL: https://${SHIPSCOPE_DOMAIN}
+    command: ["node", "server/worker.js"]
+    depends_on:
+      shipscope-migrate:
+        condition: service_completed_successfully
+
+  # --- DI Decision (pdi): event receiver and the remote MCP server on one registry volume ---
+  pdi-receiver:
+    <<: *app
+    build: ${SRC:-..}/pdi
+    image: pdi:${PDI_TAG:-local}
+    env_file: env/pdi.env
+    environment:
+      PDI_REGISTRY_PATH: /data/registry
+      PDI_RECEIVER_HOST: 0.0.0.0
+      PDI_RECEIVER_PORT: "8787"
+    volumes:
+      - pdi-registry:/data/registry
+
+  pdi-mcp:
+    <<: *app
+    image: pdi:${PDI_TAG:-local}
+    env_file: env/pdi.env
+    command: ["pdi-mcp", "--http"]
+    environment:
+      PDI_REGISTRY_PATH: /data/registry
+      PDI_SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
+      PDI_MCP_PUBLIC_URL: https://${MCP_DOMAIN}
+      PDI_MCP_LISTEN: 0.0.0.0
+      PDI_MCP_PORT: "8790"
+    volumes:
+      - pdi-registry:/data/registry
+    depends_on: [pdi-receiver]
+
+  # --- DI Channels (Slack). One replica: its duplicate marks live in memory. ---
+  channels:
+    <<: *app
+    build: ${SRC:-..}/di-channels
+    image: di-channels:${DI_CHANNELS_TAG:-local}
+    env_file: env/channels.env
+    environment:
+      PORT: "3100"
+
+networks:
+  suite:
+
+volumes:
+  db:
+  caddy:
+  pdi-registry:

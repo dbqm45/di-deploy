@@ -1,0 +1,7 @@
+{
+  "name": "di-deploy",
+  "private": true,
+  "description": "Delivery Intelligence Suite on one machine: compose, Caddy, scripts",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test \"tests/*.test.js\"" }
+}
