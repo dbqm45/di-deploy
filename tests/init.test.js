@@ -1,0 +1,64 @@
+// scripts/init.sh on a fresh copy of the repository, with a `docker` that always fails (no images yet): the files
+// it creates, the secrets it fills, the secrets two apps share, the addresses it links once the domains are real,
+// and that a second run changes nothing.
+const { test, after } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.join(__dirname, '..');
+const TMP = fs.mkdtempSync(path.join(ROOT, 'tests', '.tmp-'));
+after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+
+for (const entry of ['scripts', 'env.example']) fs.cpSync(path.join(ROOT, entry), path.join(TMP, entry), { recursive: true });
+fs.mkdirSync(path.join(TMP, 'bin'));
+fs.writeFileSync(path.join(TMP, 'bin', 'docker'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+
+const run = () => execFileSync('sh', ['scripts/init.sh'], { cwd: TMP, env: { ...process.env, PATH: `${path.join(TMP, 'bin')}:${process.env.PATH}` } }).toString();
+const read = (file) => Object.fromEntries(fs.readFileSync(path.join(TMP, file), 'utf8').split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+
+test('first run: every file, random secrets, shared secrets equal at both ends, no links with example domains', () => {
+    const out = run();
+    for (const app of ['identity', 'shipscope', 'shipscope-worker', 'pdi', 'channels', 'definition', 'release-control']) {
+        assert.ok(fs.existsSync(path.join(TMP, 'env', `${app}.env`)), app);
+        assert.strictEqual(fs.statSync(path.join(TMP, 'env', `${app}.env`)).mode & 0o077, 0, `env/${app}.env is private`);
+    }
+    const root = read('.env');
+    for (const key of ['POSTGRES_PASSWORD', 'KEYCLOAK_DB_PASSWORD', 'IDENTITY_DB_PASSWORD', 'SHIPSCOPE_DB_PASSWORD', 'DEFINITION_DB_PASSWORD', 'RELEASE_CONTROL_DB_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD']) {
+        assert.match(root[key], /^[0-9a-f]{48}$/, key);
+    }
+    const [pdi, channels, definition] = [read('env/pdi.env'), read('env/channels.env'), read('env/definition.env')];
+    assert.match(pdi.PDI_CHANNELS_SIGNING_SECRET, /^[0-9a-f]{64}$/);
+    assert.strictEqual(channels.PDI_CHANNELS_SIGNING_SECRET, pdi.PDI_CHANNELS_SIGNING_SECRET);
+    assert.strictEqual(definition.PDI_SIGNING_SECRET, pdi.PDI_CI_FOR_SDLC_SIGNING_SECRET);
+    assert.strictEqual(definition.CI_CHANNELS_SIGNING_SECRET, channels.CI_CHANNELS_SIGNING_SECRET);
+    assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
+    assert.match(out, /ShipScope sealing keys: build the images first/);
+    assert.doesNotMatch(out, /^Linked:/m, 'no links while the domains are example.com');
+    assert.strictEqual(pdi.PDI_CHANNELS_URL, '');
+    assert.match(out, /\.env: ID_DOMAIN/);
+});
+
+test('with real domains: the addresses between apps and the sign-in redirects; a run after that changes nothing', () => {
+    const file = path.join(TMP, '.env');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/example\.com/g, 'acme.dev'));
+    const out = run();
+    assert.match(out, /^Linked:/m);
+    assert.strictEqual(read('env/pdi.env').PDI_CHANNELS_URL, 'https://channels.acme.dev');
+    assert.strictEqual(read('env/pdi.env').PDI_CI_FOR_SDLC_URL, 'https://definition.acme.dev');
+    assert.strictEqual(read('env/definition.env').PDI_EVENTS_URL, 'https://pdi.acme.dev');
+    assert.strictEqual(read('env/channels.env').DI_DEFINITION_URL, 'https://definition.acme.dev');
+    const identity = read('env/identity.env');
+    assert.strictEqual(identity.REDIRECT_DI_RELEASE, 'https://shipscope.acme.dev/*');
+    assert.strictEqual(identity.REDIRECT_DI_DEFINITION, 'https://definition.acme.dev/*');
+    assert.strictEqual(identity.REDIRECT_DI_RELEASE_CONTROL, 'https://control.acme.dev/*');
+    assert.strictEqual(identity.REDIRECT_DI_ADMIN, 'https://id.acme.dev/*');
+
+    const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
+    const rootBefore = fs.readFileSync(file, 'utf8');
+    const again = run();
+    assert.doesNotMatch(again, /^  [A-Z][A-Z0-9_]+$/m, 'nothing generated or linked the second time');
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), rootBefore);
+    for (const [f, text] of Object.entries(before)) assert.strictEqual(fs.readFileSync(path.join(TMP, 'env', f), 'utf8'), text, f);
+});

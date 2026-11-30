@@ -27,5 +27,5 @@ jobs:
         run: |
           cp env.example/root.env .env
           mkdir -p env && for f in env.example/*.env; do cp "$f" "env/$(basename "$f")"; done
-          sed -i 's/^\([A-Z_]*PASSWORD\)=$/\1=ci/' .env
+          sed -i -e 's/^\([A-Z_]*PASSWORD\)=$/\1=ci/' -e 's/^SUITE_ORGANIZATION=$/SUITE_ORGANIZATION=ci/' .env
           docker compose config --quiet

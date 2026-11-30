@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 dir="${1:-$(ls -d "${BACKUP_DIR:-backups}"/*/ 2>/dev/null | sort | tail -n 1)}"
 dir="${dir%/}"
-for f in keycloak.dump identity.dump shipscope.dump pdi-registry.tar; do
+for f in keycloak.dump identity.dump shipscope.dump definition.dump release_control.dump pdi-registry.tar; do
   [ -n "$dir" ] && [ -s "$dir/$f" ] || { echo "restore-check: $f missing in '${dir:-backups/}'" >&2; exit 1; }
 done
 
@@ -17,7 +17,7 @@ docker run -d --name "$name" -e POSTGRES_PASSWORD=restore-check "${RESTORE_IMAGE
 until docker exec "$name" pg_isready -U postgres > /dev/null 2>&1; do sleep 1; done
 sleep 2 # the image restarts Postgres once after its first start
 
-for db in keycloak identity shipscope; do
+for db in keycloak identity shipscope definition release_control; do
   docker exec "$name" createdb -U postgres "$db"
   docker exec -i "$name" pg_restore -U postgres --dbname "$db" --no-owner --no-privileges --exit-on-error < "$dir/$db.dump"
 done
@@ -26,6 +26,8 @@ q() { docker exec "$name" psql -U postgres -d "$1" -tAc "$2"; }
 [ "$(q identity "select count(*) from information_schema.tables where table_schema = 'public'")" -gt 0 ] || { echo "restore-check: no identity tables" >&2; exit 1; }
 migrations="$(q shipscope "select count(*) from schema_migrations")"
 [ "$migrations" -gt 0 ] || { echo "restore-check: no ShipScope migrations" >&2; exit 1; }
+[ "$(q definition "select count(*) from ci_schema_migrations")" -gt 0 ] || { echo "restore-check: no DI Definition schema" >&2; exit 1; }
+[ "$(q release_control "select count(*) from _prisma_migrations")" -gt 0 ] || { echo "restore-check: no DI Release Control schema" >&2; exit 1; }
 decisions="$(tar -tf "$dir/pdi-registry.tar" | grep -c 'DEC-[0-9]*\.md$' || true)"
 
-echo "restore-check: $dir ok (realm suite, ShipScope at $migrations migrations, $decisions decisions in the registry)"
+echo "restore-check: $dir ok (realm suite, ShipScope at $migrations migrations, DI Definition and DI Release Control schemas, $decisions decisions in the registry)"

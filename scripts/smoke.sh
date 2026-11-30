@@ -28,5 +28,11 @@ resource="$(curl -s --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "$mc
 if [ "$resource" = "$mcp/mcp" ]; then echo "ok   MCP resource is $resource"; else echo "FAIL MCP resource is '$resource' (want $mcp/mcp)"; failed=1; fi
 
 check 200 "https://$(env_get .env CHANNELS_DOMAIN)/health" "DI Channels"
+check 200 "https://$(env_get .env DEFINITION_DOMAIN)/api/health" "DI Definition"
+check 401 "https://$(env_get .env DEFINITION_DOMAIN)/api/items" "DI Definition reads need a login"
+control="https://$(env_get .env RELEASE_CONTROL_DOMAIN)"
+check 200 "$control/" "DI Release Control dashboard"
+check 200 "$control/api/health" "DI Release Control API"
+check 401 "$control/api/me" "DI Release Control needs a login"
 
 [ "$failed" = 0 ] && echo "smoke: all ok" || { echo "smoke: failed" >&2; exit 1; }

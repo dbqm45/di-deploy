@@ -14,7 +14,7 @@ function service(name) {
     assert.ok(match, `compose.yaml has ${name}`);
     return match[1];
 }
-const services = [...compose.matchAll(/^ {2}([a-z][a-z-]*):\n/gm)].map((m) => m[1]).filter((n) => !['suite', 'db', 'caddy', 'pdi-registry'].includes(n) || ['db', 'caddy'].includes(n));
+const services = [...compose.split(/^networks:/m)[0].matchAll(/^ {2}([a-z][a-z-]*):\n/gm)].map((m) => m[1]);
 
 test('only Caddy publishes ports, on 80 and 443', () => {
     for (const name of services) {
@@ -56,7 +56,7 @@ test('pdi: receiver and MCP share the registry volume; MCP listens beyond loopba
 });
 
 test('each app reads only its own env file', () => {
-    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', channels: 'channels' };
+    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control' };
     for (const [name, app] of Object.entries(own)) {
         const files = [...service(name).matchAll(/env\/([a-z-]+)\.env/g)].map((m) => m[1]);
         assert.deepStrictEqual(files, [app], name);
@@ -65,12 +65,19 @@ test('each app reads only its own env file', () => {
 
 test('Postgres gives every app its own non-superuser role; ShipScope\'s never bypasses Row-Level Security', () => {
     const init = fs.readFileSync(path.join(ROOT, 'postgres', 'init.sql'), 'utf8');
-    for (const [role, db] of [['keycloak', 'keycloak'], ['identity', 'identity'], ['shipscope_app', 'shipscope']]) {
-        assert.match(init, new RegExp(`CREATE ROLE ${role} LOGIN NOSUPERUSER`), role);
-        assert.match(init, new RegExp(`CREATE DATABASE ${db} OWNER ${role};`), db);
+    // Idempotent (scripts/db-init.sh runs it on a running database): every role without superuser or BYPASSRLS.
+    assert.match(init, /format\('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD %L', role, password\)/);
+    assert.match(init, /WHERE NOT EXISTS \(SELECT 1 FROM pg_roles WHERE rolname = wanted\.role\)\n\\gexec/);
+    assert.match(init, /WHERE NOT EXISTS \(SELECT 1 FROM pg_database WHERE datname = wanted\.db\)\n\\gexec/);
+    for (const [role, db] of [['keycloak', 'keycloak'], ['identity', 'identity'], ['shipscope_app', 'shipscope'], ['definition', 'definition'], ['release_control', 'release_control']]) {
+        assert.match(init, new RegExp(`\\('${role}', :'\\w+_password'\\)`), role);
+        assert.match(init, new RegExp(`\\('${db}', '${role}'\\)`), db);
+        if (role === 'keycloak') assert.match(service('keycloak'), /KC_DB_USERNAME: keycloak/);
+        else assert.match(compose, new RegExp(`postgres://${role}:\\$\\{[A-Z_]+_DB_PASSWORD\\}@db:5432/${db}`), `${db}: the app connects as ${role}`);
     }
-    assert.match(init, /CREATE ROLE shipscope_app LOGIN NOSUPERUSER NOBYPASSRLS/);
-    assert.doesNotMatch(init, /PASSWORD '[^:]/, 'passwords come from the environment');
+    assert.doesNotMatch(init, /PASSWORD '/, 'passwords come from the environment');
+    // A folder mount: a single-file mount keeps the old file after git pull replaces it.
+    assert.match(service('db'), /- \.\/postgres:\/docker-entrypoint-initdb\.d:ro/);
 });
 
 test('every env file a service reads has a template, and secrets are never committed', () => {
@@ -84,4 +91,16 @@ test('every env file a service reads has a template, and secrets are never commi
             if (/^[A-Z_]*(SECRET|PASSWORD|TOKEN|PRIVATE_KEY)[A-Z_]*=./.test(line)) assert.fail(`${file}: a value in ${line.split('=')[0]}`);
         }
     }
+});
+
+test('DI Definition and DI Release Control: their own databases, behind Caddy as their only proxy', () => {
+    assert.match(service('definition'), /CI_TRUST_PROXY: "1"/);
+    assert.match(service('definition'), /CI_ALLOWED_HOSTS: \$\{DEFINITION_DOMAIN\}/);
+    assert.match(service('definition'), /CI_AUTH_MODE: accounts/);
+    assert.match(service('release-control-migrate'), /SEED_DEMO_DATA: "false"/, 'no demo data on a server');
+    for (const name of ['release-control-api', 'release-control-web']) {
+        assert.match(service(name), /release-control-migrate|release-control-api/, name);
+    }
+    assert.match(service('release-control-api'), /aliases: \[api\]/, 'the dashboard nginx resolves api at start');
+    assert.match(service('release-control-api'), /TRUST_PROXY: uniquelocal/);
 });

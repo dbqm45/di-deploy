@@ -22,6 +22,8 @@ services:
       PDI_DOMAIN: ${PDI_DOMAIN:?set PDI_DOMAIN in .env}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in .env}
       CHANNELS_DOMAIN: ${CHANNELS_DOMAIN:?set CHANNELS_DOMAIN in .env}
+      DEFINITION_DOMAIN: ${DEFINITION_DOMAIN:?set DEFINITION_DOMAIN in .env}
+      RELEASE_CONTROL_DOMAIN: ${RELEASE_CONTROL_DOMAIN:?set RELEASE_CONTROL_DOMAIN in .env}
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -40,9 +42,12 @@ services:
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env}
       SHIPSCOPE_DB_PASSWORD: ${SHIPSCOPE_DB_PASSWORD:?set SHIPSCOPE_DB_PASSWORD in .env}
+      DEFINITION_DB_PASSWORD: ${DEFINITION_DB_PASSWORD:?set DEFINITION_DB_PASSWORD in .env}
+      RELEASE_CONTROL_DB_PASSWORD: ${RELEASE_CONTROL_DB_PASSWORD:?set RELEASE_CONTROL_DB_PASSWORD in .env}
     volumes:
       - db:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-suite.sql:ro
+      # The folder, not the file: a single-file mount keeps the old file after `git pull` replaces it.
+      - ./postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -164,6 +169,7 @@ services:
     environment:
       PDI_REGISTRY_PATH: /data/registry
       PDI_SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
+      PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
       PDI_MCP_PUBLIC_URL: https://${MCP_DOMAIN}
       PDI_MCP_LISTEN: 0.0.0.0
       PDI_MCP_PORT: "8790"
@@ -180,6 +186,72 @@ services:
     environment:
       PORT: "3100"
 
+  # --- DI Definition (ci_for_sdlc): one process; its schema migrates at start. Its role never bypasses RLS (the
+  # app refuses to start in production otherwise). ---
+  definition:
+    <<: *app
+    build: ${SRC:-..}/ci_for_sdlc
+    image: di-definition:${DI_DEFINITION_TAG:-local}
+    env_file: env/definition.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4317"
+      CI_DATABASE_URL: postgres://definition:${DEFINITION_DB_PASSWORD}@db:5432/definition
+      CI_AUTH_MODE: accounts
+      CI_TRUST_PROXY: "1"
+      CI_PUBLIC_URL: https://${DEFINITION_DOMAIN}
+      CI_ALLOWED_HOSTS: ${DEFINITION_DOMAIN}
+    volumes:
+      - definition-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # --- DI Release Control (evdt-shipscope-flags): migrations once, the API, the dashboard. Caddy sends /api/* to
+  # the API itself (not through the dashboard's nginx, which would hide the client address behind its own) ---
+  release-control-migrate:
+    build:
+      context: ${SRC:-..}/evdt-shipscope-flags
+      target: migrate
+    image: release-control-migrate:${DI_RELEASE_CONTROL_TAG:-local}
+    environment:
+      DATABASE_URL: postgres://release_control:${RELEASE_CONTROL_DB_PASSWORD}@db:5432/release_control
+      SEED_DEMO_DATA: "false"
+    restart: "no"
+    networks: [suite]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  release-control-api:
+    <<: *app
+    build:
+      context: ${SRC:-..}/evdt-shipscope-flags
+      target: api
+    image: release-control-api:${DI_RELEASE_CONTROL_TAG:-local}
+    env_file: env/release-control.env
+    environment:
+      DATABASE_URL: postgres://release_control:${RELEASE_CONTROL_DB_PASSWORD}@db:5432/release_control
+      APP_URL: https://${RELEASE_CONTROL_DOMAIN}
+      # Caddy's address is private; the client address comes from its X-Forwarded-For.
+      TRUST_PROXY: uniquelocal
+    networks:
+      suite:
+        # The dashboard's nginx resolves http://api:3000 at start (its own compose names the API `api`).
+        aliases: [api]
+    depends_on:
+      release-control-migrate:
+        condition: service_completed_successfully
+
+  release-control-web:
+    <<: *app
+    build:
+      context: ${SRC:-..}/evdt-shipscope-flags
+      target: web
+    image: release-control-web:${DI_RELEASE_CONTROL_TAG:-local}
+    depends_on: [release-control-api]
+
 networks:
   suite:
 
@@ -187,3 +259,4 @@ volumes:
   db:
   caddy:
   pdi-registry:
+  definition-data:

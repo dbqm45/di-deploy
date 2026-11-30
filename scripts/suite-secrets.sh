@@ -1,9 +1,11 @@
 #!/bin/sh
 # After `configure` (README.md): writes the client secrets Keycloak generated into env/identity.env
 # (SUITE_CLIENT_SECRET_<CLIENT>, di-identity's own `secrets` command) and hands each app its own one:
-# DI Release → env/shipscope.env, DI Channels → env/channels.env, both as SUITE_CLIENT_SECRET with SUITE_ISSUER
-# (and DI_IDENTITY_URL for DI Channels: the three go together).
-# Then restart those apps: docker compose up -d identity shipscope-web shipscope-worker channels
+# DI Release (env/shipscope.env) and DI Channels (env/channels.env, with DI_IDENTITY_URL: the three go together) as
+# SUITE_CLIENT_SECRET with SUITE_ISSUER; DI Definition (env/definition.env, CI_SUITE_*) and DI Release Control
+# (env/release-control.env, OIDC_*) also with the organization, SUITE_ORGANIZATION from .env.
+# Then restart those apps:
+#   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
@@ -18,3 +20,14 @@ env_fill env/shipscope.env SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE
 env_fill env/channels.env SUITE_ISSUER "$issuer"
 env_fill env/channels.env SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_CHANNELS)"
 env_fill env/channels.env DI_IDENTITY_URL "https://$(env_get .env ID_DOMAIN)"
+organization="$(env_get .env SUITE_ORGANIZATION)"
+if [ -n "$organization" ]; then
+  env_fill env/definition.env CI_SUITE_ISSUER "$issuer"
+  env_fill env/definition.env CI_SUITE_ORGANIZATION "$organization"
+  env_fill env/definition.env CI_SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DEFINITION)"
+  env_fill env/release-control.env OIDC_ISSUER "$issuer"
+  env_fill env/release-control.env OIDC_ORGANIZATION "$organization"
+  env_fill env/release-control.env OIDC_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_RELEASE_CONTROL)"
+else
+  echo "  (DI Definition and DI Release Control: set SUITE_ORGANIZATION in .env, then run this again)"
+fi

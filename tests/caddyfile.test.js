@@ -22,7 +22,7 @@ function route(site, p) {
 }
 
 test('one site per app, each answering only through handle blocks', () => {
-    assert.deepStrictEqual(Object.keys(sites).sort(), ['CHANNELS_DOMAIN', 'ID_DOMAIN', 'MCP_DOMAIN', 'PDI_DOMAIN', 'SHIPSCOPE_DOMAIN']);
+    assert.deepStrictEqual(Object.keys(sites).sort(), ['CHANNELS_DOMAIN', 'DEFINITION_DOMAIN', 'ID_DOMAIN', 'MCP_DOMAIN', 'PDI_DOMAIN', 'RELEASE_CONTROL_DOMAIN', 'SHIPSCOPE_DOMAIN']);
     for (const [site, body] of Object.entries(sites)) {
         assert.doesNotMatch(body, /^\t(respond|reverse_proxy)\b/m, `${site}: no directive outside a handle`);
         assert.strictEqual([...body.matchAll(/^\thandle \{/gm)].length, 1, `${site}: one catch-all`);
@@ -38,7 +38,7 @@ test('identity: Keycloak admin paths and the master realm never reach Keycloak',
 
 test('each app site goes to its service and port from compose.yaml', () => {
     const compose = fs.readFileSync(path.join(__dirname, '..', 'compose.yaml'), 'utf8');
-    const expected = { SHIPSCOPE_DOMAIN: 'shipscope-web:3000', PDI_DOMAIN: 'pdi-receiver:8787', MCP_DOMAIN: 'pdi-mcp:8790', CHANNELS_DOMAIN: 'channels:3100' };
+    const expected = { SHIPSCOPE_DOMAIN: 'shipscope-web:3000', PDI_DOMAIN: 'pdi-receiver:8787', MCP_DOMAIN: 'pdi-mcp:8790', CHANNELS_DOMAIN: 'channels:3100', DEFINITION_DOMAIN: 'definition:4317', RELEASE_CONTROL_DOMAIN: 'release-control-web:80' };
     for (const [site, upstream] of Object.entries(expected)) {
         assert.strictEqual(route(site, '/'), `reverse_proxy ${upstream}`, site);
         assert.match(compose, new RegExp(`^ {2}${upstream.split(':')[0]}:`, 'm'), `${upstream} is a compose service`);
@@ -48,4 +48,9 @@ test('each app site goes to its service and port from compose.yaml', () => {
 test('local certificates only through CADDY_GLOBAL_OPTIONS (empty on a server)', () => {
     assert.match(text, /^\{\n\t\{\$CADDY_GLOBAL_OPTIONS\}\n\}/m);
     assert.doesNotMatch(text, /local_certs|tls internal/);
+});
+
+test('Release Control: /api goes to the API itself, so it sees the client address Caddy forwards', () => {
+    for (const p of ['/api', '/api/me', '/api/v1/sdk/flags']) assert.strictEqual(route('RELEASE_CONTROL_DOMAIN', p), 'reverse_proxy release-control-api:3000', p);
+    assert.strictEqual(route('RELEASE_CONTROL_DOMAIN', '/settings'), 'reverse_proxy release-control-web:80');
 });

@@ -49,3 +49,22 @@
 		reverse_proxy channels:3100
 	}
 }
+
+# DI Definition: the app, its API and the Slack questions from DI Channels (/api/webhooks/channels).
+{$DEFINITION_DOMAIN} {
+	handle {
+		reverse_proxy definition:4317
+	}
+}
+
+# DI Release Control: /api/* straight to the API, so it sees the client address in X-Forwarded-For (the
+# dashboard's nginx would replace it with its own); the rest is the dashboard.
+{$RELEASE_CONTROL_DOMAIN} {
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy release-control-api:3000
+	}
+	handle {
+		reverse_proxy release-control-web:80
+	}
+}
