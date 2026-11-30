@@ -39,14 +39,18 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
 
 1. **Maszyna** z Dockerem (całość ok. 6–8 GB RAM; Keycloak 1–2 GB), porty 80 i 443 otwarte. Siedem rekordów DNS
    (`id.`, `shipscope.`, `pdi.`, `mcp.`, `channels.`, `definition.`, `control.` w swojej domenie) wskazuje na jej adres.
-2. **Repozytoria obok siebie** (obrazy budują się z nich; `SRC` w `.env`, domyślnie katalog nadrzędny):
+2. **To repo** na maszynie. Obrazy aplikacji przychodzą z GitHub Container Registry (`ghcr.io/dbqm45/…`), publikowane
+   przez workflow każdego produktu po jego testach; `*_TAG` w `.env` mówi, która wersja działa (`latest`,
+   `sha-<commit>` albo `X.Y.Z`; na serwerze przypinaj wersje, np. wg `suite.yaml` w `dbqm45/di-contract`).
 
    ```sh
-   for r in di-deploy di-identity evdt-service-shipscope pdi di-channels ci_for_sdlc evdt-shipscope-flags; do
-     git clone https://github.com/dbqm45/$r
-   done
-   cd di-deploy
+   git clone https://github.com/dbqm45/di-deploy && cd di-deploy
    ```
+
+   Pakiet obrazu, który GitHub utworzył jako prywatny (np. `ci_for_sdlc`), wymaga logowania raz na maszynie:
+   `docker login ghcr.io -u <login>` z tokenem z uprawnieniem `read:packages` — albo zmiany widoczności pakietu na
+   publiczną w jego ustawieniach. Budowanie zamiast pobierania (bez rejestru): repozytoria produktów obok tego
+   (`SRC`, domyślnie katalog nadrzędny) i `docker compose build`.
 
 3. **Sekrety:** `scripts/init.sh` tworzy pliki i losuje hasła oraz klucze, a na końcu wypisuje, co trzeba uzupełnić
    ręcznie: domeny i `SUITE_ORGANIZATION` w `.env` (potem `init.sh` jeszcze raz: powiąże adresy); klient Google
@@ -56,7 +60,7 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
 4. **Start:**
 
    ```sh
-   docker compose build
+   docker compose pull
    scripts/init.sh                                         # jeszcze raz: klucze pieczętowania ShipScope z jego obrazu
    docker compose up -d db caddy keycloak identity         # najpierw tożsamość
    docker compose --profile admin run --rm identity-admin configure
@@ -90,11 +94,11 @@ przez publiczny adres (`safeFetch` odrzuca adresy prywatne, więc nie przez sie�
 
 ## Aktualizacja
 
-`git pull` w repo aplikacji, potem `docker compose build <usługa> && docker compose up -d` i `scripts/smoke.sh`.
+Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
 Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), `scripts/db-init.sh` (jej baza),
 `configure` i `scripts/suite-secrets.sh`, gdy loguje przez suitę, potem `docker compose up -d`.
-ShipScope sam uruchamia migracje przed nowym kodem (`shipscope-migrate`). Obrazy z rejestru zamiast budowania na
-maszynie — następny krok (tagi `*_TAG` w `.env` już są).
+ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
+przy starcie.
 
 ## Próba generalna (2026-11-30)
 
@@ -114,6 +118,9 @@ Druga część tego samego dnia — DI Definition i DI Release Control dołączo
 bazy (drugi raz: bez zmian), `configure` przyjął nowe adresy powrotu; `smoke.sh` 15/15; logowanie przez suitę w obu
 dochodzi do strony realmu `suite` z ich klientem; `/di-question` w Slacku (podpisany jak Slack) → DI Channels → DI
 Definition: pytanie dodane do PAY-123; kopia pięciu baz odtworzona.
+
+Trzecia część: obrazy pod nazwami z GHCR (`ghcr.io/dbqm45/…:local`, lokalnie przemianowane, bo publikacja ruszy
+dopiero po scaleniu PR-ów produktów) — wszystkie kontenery odtworzone, `smoke.sh` 15/15.
 
 Znalezione i poprawione przy próbie: DI Channels wymaga `SUITE_ISSUER`, `SUITE_CLIENT_SECRET` i `DI_IDENTITY_URL`
 razem (i https), więc ustawia je razem `suite-secrets.sh`; `identity-admin` potrzebuje loginu administratora

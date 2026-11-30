@@ -1,8 +1,10 @@
 # Delivery Intelligence Suite on one machine: Caddy (TLS, one subdomain per app), one Postgres with a database and
 # role per app, and the apps from their own images. README.md has the steps; tests/compose.test.js checks this file.
 #
-# Images are built from the product repositories cloned next to this one (SRC, default ..); the image tags name
-# what runs. Secrets: .env (domains, database passwords) and env/<app>.env, never committed.
+# Images come from GitHub Container Registry, published by each product's workflow after its tests (`docker compose
+# pull`); the *_TAG values in .env pin what runs (latest, sha-<commit> or a version X.Y.Z). `docker compose build`
+# builds the same images from the product repositories cloned next to this one instead (SRC, default ..).
+# Secrets: .env (domains, database passwords) and env/<app>.env, never committed.
 name: di-suite
 
 x-app: &app
@@ -80,7 +82,7 @@ services:
   identity:
     <<: *app
     build: ${SRC:-..}/di-identity
-    image: di-identity:${DI_IDENTITY_TAG:-local}
+    image: ghcr.io/dbqm45/di-identity:${DI_IDENTITY_TAG:-latest}
     env_file: env/identity.env
     environment:
       HOST: 0.0.0.0
@@ -97,7 +99,7 @@ services:
 
   # Administration commands of di-identity (configure, secrets, org, role, agent); not a running service.
   identity-admin:
-    image: di-identity:${DI_IDENTITY_TAG:-local}
+    image: ghcr.io/dbqm45/di-identity:${DI_IDENTITY_TAG:-latest}
     profiles: [admin]
     env_file: env/identity.env
     environment:
@@ -113,7 +115,7 @@ services:
   # --- DI Release (ShipScope): migrations once, then web and worker ---
   shipscope-migrate:
     build: ${SRC:-..}/evdt-service-shipscope
-    image: shipscope:${SHIPSCOPE_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-service-shipscope:${SHIPSCOPE_TAG:-latest}
     environment: &shipscope-db
       DATABASE_URL: postgres://shipscope_app:${SHIPSCOPE_DB_PASSWORD}@db:5432/shipscope
       DATABASE_SSL: "false"
@@ -126,7 +128,7 @@ services:
 
   shipscope-web:
     <<: *app
-    image: shipscope:${SHIPSCOPE_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-service-shipscope:${SHIPSCOPE_TAG:-latest}
     env_file: env/shipscope.env
     environment:
       <<: *shipscope-db
@@ -137,7 +139,7 @@ services:
 
   shipscope-worker:
     <<: *app
-    image: shipscope:${SHIPSCOPE_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-service-shipscope:${SHIPSCOPE_TAG:-latest}
     # The worker alone also reads the private sealing key (env/shipscope-worker.env).
     env_file: [env/shipscope.env, env/shipscope-worker.env]
     environment:
@@ -152,7 +154,7 @@ services:
   pdi-receiver:
     <<: *app
     build: ${SRC:-..}/pdi
-    image: pdi:${PDI_TAG:-local}
+    image: ghcr.io/dbqm45/pdi:${PDI_TAG:-latest}
     env_file: env/pdi.env
     environment:
       PDI_REGISTRY_PATH: /data/registry
@@ -163,7 +165,7 @@ services:
 
   pdi-mcp:
     <<: *app
-    image: pdi:${PDI_TAG:-local}
+    image: ghcr.io/dbqm45/pdi:${PDI_TAG:-latest}
     env_file: env/pdi.env
     command: ["pdi-mcp", "--http"]
     environment:
@@ -181,7 +183,7 @@ services:
   channels:
     <<: *app
     build: ${SRC:-..}/di-channels
-    image: di-channels:${DI_CHANNELS_TAG:-local}
+    image: ghcr.io/dbqm45/di-channels:${DI_CHANNELS_TAG:-latest}
     env_file: env/channels.env
     environment:
       PORT: "3100"
@@ -191,7 +193,7 @@ services:
   definition:
     <<: *app
     build: ${SRC:-..}/ci_for_sdlc
-    image: di-definition:${DI_DEFINITION_TAG:-local}
+    image: ghcr.io/dbqm45/ci_for_sdlc:${DI_DEFINITION_TAG:-latest}
     env_file: env/definition.env
     environment:
       NODE_ENV: production
@@ -214,7 +216,7 @@ services:
     build:
       context: ${SRC:-..}/evdt-shipscope-flags
       target: migrate
-    image: release-control-migrate:${DI_RELEASE_CONTROL_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-shipscope-flags/migrate:${DI_RELEASE_CONTROL_TAG:-latest}
     environment:
       DATABASE_URL: postgres://release_control:${RELEASE_CONTROL_DB_PASSWORD}@db:5432/release_control
       SEED_DEMO_DATA: "false"
@@ -229,7 +231,7 @@ services:
     build:
       context: ${SRC:-..}/evdt-shipscope-flags
       target: api
-    image: release-control-api:${DI_RELEASE_CONTROL_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-shipscope-flags/api:${DI_RELEASE_CONTROL_TAG:-latest}
     env_file: env/release-control.env
     environment:
       DATABASE_URL: postgres://release_control:${RELEASE_CONTROL_DB_PASSWORD}@db:5432/release_control
@@ -249,7 +251,7 @@ services:
     build:
       context: ${SRC:-..}/evdt-shipscope-flags
       target: web
-    image: release-control-web:${DI_RELEASE_CONTROL_TAG:-local}
+    image: ghcr.io/dbqm45/evdt-shipscope-flags/web:${DI_RELEASE_CONTROL_TAG:-latest}
     depends_on: [release-control-api]
 
 networks:
