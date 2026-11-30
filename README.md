@@ -30,6 +30,7 @@ przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób
 | `scripts/suite-secrets.sh` | sekrety klientów z Keycloak do `env/identity.env` i do każdej aplikacji logującej przez suitę (z `SUITE_ORGANIZATION`) |
 | `scripts/smoke.sh` | sprawdza każdą domenę z zewnątrz, także to, co ma NIE być publiczne |
 | `scripts/backup.sh`, `scripts/restore-check.sh` | kopia pięciu baz i rejestru decyzji; próba odtworzenia |
+| `scripts/monitor.sh` | co 5 minut z crona: kontenery, zdrowie aplikacji z zewnątrz, certyfikaty, dysk, wiek kopii; alarm na webhook, sygnał życia na zewnątrz |
 | `tests/` | `npm test`: compose, Caddyfile i skrypty względem tego, czego potrzebują aplikacje (CI) |
 
 Sekrety nigdy nie trafiają do repo: `.env`, `env/`, `backups/` i `agent-keys/` są w `.gitignore`. Klucz prywatny
@@ -87,10 +88,41 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
 
    `BACKUP_REMOTE` (np. Hetzner Storage Box albo S3 przez rsync) kopiuje je poza maszynę. Po pierwszej kopii i co
    kwartał: `scripts/restore-check.sh`.
+8. **Monitorowanie** (niżej): `ALERT_WEBHOOK_URL` i `MONITOR_PING_URL` w `.env`, `scripts/monitor.sh` w cronie.
 
 **Do sprawdzenia na prawdziwej maszynie** (próba niżej nie mogła tego zrobić): ShipScope wysyła zdarzenia do pdi
 przez publiczny adres (`safeFetch` odrzuca adresy prywatne, więc nie przez sieć compose); z kontenera
 `docker compose exec shipscope-web wget -qO- https://<PDI_DOMAIN>/` musi dojść do odbiornika (odpowiedź 405).
+
+## Monitorowanie
+
+`scripts/monitor.sh` co 5 minut z crona sprawdza:
+
+- czy działa każdy stały kontener (Caddy, Postgres, Keycloak i aplikacje; migracje i polecenia administracyjne
+  się kończą, więc ich nie liczy) i czy żaden nie jest `unhealthy`;
+- zdrowie każdej aplikacji z zewnątrz, przez jej domenę i TLS, jak `smoke.sh`, oraz `/health/worker` ShipScope (503,
+  gdy worker nie synchronizuje albo kolejka webhooków stoi);
+- certyfikaty: wygasający za mniej niż 14 dni znaczy, że Caddy nie odnawia (robi to ok. 30 dni przed końcem);
+- zajęcie dysku tego katalogu i `/var/lib/docker` (próg 85%) oraz wiek najnowszej kopii (ponad 26 godzin to
+  nieudany `backup.sh`).
+
+Problemy wypisuje (kod wyjścia 1). Alarm na `ALERT_WEBHOOK_URL` (webhook przychodzący zgodny ze Slackiem, np. kanał
+dyżurny) idzie tylko przy zmianie listy problemów, potem co `MONITOR_REPEAT_HOURS` (6), dopóki trwa, i raz, gdy
+wszystko wróci do normy. Nieudane wysłanie ponawia przy następnym przebiegu.
+
+Skrypt na tej samej maszynie nie zgłosi, że ona sama, Docker albo cron nie działają. Dlatego po każdym przebiegu bez
+problemów woła `MONITOR_PING_URL`: usługa „dead man's switch” z zewnątrz (np. healthchecks.io, Better Stack, Uptime
+Kuma w trybie push na innej maszynie) alarmuje, gdy sygnał nie przyjdzie przez ok. 15 minut. Warto też dodać tam
+zwykły monitor HTTP na `https://<SHIPSCOPE_DOMAIN>/health/worker` i `https://<ID_DOMAIN>/realms/suite/.well-known/openid-configuration`.
+Publiczna strona stanu ShipScope (`/status`) pokazuje stan workera z 90 dni.
+
+```sh
+*/5 * * * * cd /opt/di-deploy && mkdir -p monitor && scripts/monitor.sh >> monitor/monitor.log 2>&1
+```
+
+Oba adresy są sekretami: idą do curla na standardowym wejściu, nigdy w linii poleceń ani w logu. Na próbie
+z lokalnymi certyfikatami Caddy (ważnymi kilka dni) `MONITOR_CERT_DAYS=0` wyłącza sprawdzanie certyfikatów,
+a `MONITOR_CACERT` wskazuje lokalne CA, jak `SMOKE_CACERT`.
 
 ## Aktualizacja
 

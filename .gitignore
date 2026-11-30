@@ -3,5 +3,7 @@
 env/
 backups/
 agent-keys/
+# scripts/monitor.sh's state (the last list of problems).
+monitor/
 node_modules/
 tests/.tmp-*
