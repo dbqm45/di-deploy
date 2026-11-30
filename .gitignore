@@ -1,0 +1,7 @@
+# Secrets: never committed (env.example/ has the templates).
+.env
+env/
+backups/
+agent-keys/
+node_modules/
+tests/.tmp-*

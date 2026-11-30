@@ -1,0 +1,75 @@
+#!/bin/sh
+# First step on a new machine (README.md): creates .env and env/<app>.env from env.example/ where missing and fills in
+# every value that is only a random secret, the secrets two apps share, and (once the domains are real) the addresses
+# the apps use to reach each other. Never replaces a value already set, so it is safe to run again.
+# What stays for a person is listed at the end.
+set -eu
+cd "$(dirname "$0")/.."
+. scripts/lib.sh
+
+umask 077
+mkdir -p env agent-keys
+[ -f .env ] || cp env.example/root.env .env
+for app in identity shipscope shipscope-worker pdi channels definition release-control; do
+  [ -f "env/$app.env" ] || cp "env.example/$app.env" "env/$app.env"
+done
+
+# shared NAME FILE KEY FILE KEY — one random secret at two ends: whichever end has it already gives it to the other.
+shared() {
+  value="$(env_get "$2" "$3")"
+  [ -n "$value" ] || value="$(env_get "$4" "$5")"
+  [ -n "$value" ] || value="$(random_hex 32)"
+  env_fill "$2" "$3" "$value"
+  env_fill "$4" "$5" "$value"
+}
+
+echo "Generated:"
+for key in POSTGRES_PASSWORD KEYCLOAK_DB_PASSWORD IDENTITY_DB_PASSWORD SHIPSCOPE_DB_PASSWORD DEFINITION_DB_PASSWORD \
+  RELEASE_CONTROL_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
+  env_fill .env "$key" "$(random_hex 24)"
+done
+env_fill env/identity.env DI_EVENTS_SECRET "$(random_hex 32)"
+env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
+for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
+  env_fill env/definition.env "$key" "$(random_hex 32)"
+done
+# pdi signs what DI Channels and DI Definition check, and checks what DI Definition sends: one secret per pair.
+shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
+shared x env/pdi.env PDI_CI_FOR_SDLC_SIGNING_SECRET env/definition.env PDI_SIGNING_SECRET
+shared x env/channels.env CI_CHANNELS_SIGNING_SECRET env/definition.env CI_CHANNELS_SIGNING_SECRET
+
+# The sealing key pair of ShipScope, from its own image: the public half for both processes, the private half for
+# the worker only. Skipped when the image is not built yet (run again after `docker compose build`).
+if [ -z "$(env_get env/shipscope.env SECRETS_PUBLIC_KEY)" ]; then
+  if keys="$(docker compose run --rm --no-deps -T --entrypoint node shipscope-migrate server/scripts/sealing-keys.js 2>/dev/null)"; then
+    env_fill env/shipscope.env SECRETS_PUBLIC_KEY "$(printf '%s\n' "$keys" | sed -n 's/^SECRETS_PUBLIC_KEY=//p')"
+    env_fill env/shipscope-worker.env SECRETS_PRIVATE_KEY "$(printf '%s\n' "$keys" | sed -n 's/^SECRETS_PRIVATE_KEY=//p')"
+  else
+    echo "  (ShipScope sealing keys: build the images first, then run this again)"
+  fi
+fi
+
+# Addresses between apps, once the domains are real (run again after setting them).
+domain() { d="$(env_get .env "$1")"; case "$d" in "" | *example.com) return 1 ;; esac; printf '%s' "$d"; }
+if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain CHANNELS_DOMAIN)" \
+  && definition="$(domain DEFINITION_DOMAIN)" && control="$(domain RELEASE_CONTROL_DOMAIN)" && shipscope="$(domain SHIPSCOPE_DOMAIN)"; then
+  echo "Linked:"
+  env_fill env/pdi.env PDI_CHANNELS_URL "https://$channels"
+  env_fill env/pdi.env PDI_CI_FOR_SDLC_URL "https://$definition"
+  env_fill env/definition.env PDI_EVENTS_URL "https://$pdi"
+  env_fill env/channels.env DI_DEFINITION_URL "https://$definition"
+  env_fill env/identity.env REDIRECT_DI_RELEASE "https://$shipscope/*"
+  env_fill env/identity.env REDIRECT_DI_DEFINITION "https://$definition/*"
+  env_fill env/identity.env REDIRECT_DI_RELEASE_CONTROL "https://$control/*"
+  env_fill env/identity.env REDIRECT_DI_ADMIN "https://$id/*"
+fi
+
+echo "To fill in by hand:"
+for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env CHANNELS_DOMAIN" \
+  ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
+  "env/shipscope.env GITHUB_APP_CLIENT_ID" ".env SUITE_ORGANIZATION" "env/channels.env SLACK_SIGNING_SECRET" \
+  "env/definition.env CI_BOOTSTRAP_EMAIL" "env/definition.env ATLASSIAN_CLIENT_ID"; do
+  set -- $pair
+  value="$(env_get "$1" "$2")"
+  case "$value" in "" | *example.com*) echo "  $1: $2" ;; esac
+done

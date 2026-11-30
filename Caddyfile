@@ -1,0 +1,70 @@
+# One subdomain per app, TLS certificates from Let's Encrypt. Every rule is a `handle` block: Caddy runs `handle`
+# before `respond` whatever the order in this file, so a bare `respond` next to a catch-all never answers
+# (tests/caddyfile.test.js). CADDY_GLOBAL_OPTIONS is empty on a server; the rehearsal sets `local_certs`.
+{
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+# DI Identity: the suite realm (sign-in, tokens, keys), the di-identity API and its Admin Console. Not public: the
+# Keycloak admin console and admin API (under /admin, which goes to the service and answers 404 there) and the
+# master realm.
+{$ID_DOMAIN} {
+	@identity path /health /api/* /admin /admin/*
+	handle @identity {
+		reverse_proxy identity:3000
+	}
+	@master path /realms/master /realms/master/*
+	handle @master {
+		respond 404
+	}
+	handle {
+		reverse_proxy keycloak:8080
+	}
+}
+
+# DI Release (ShipScope): dashboard, settings, API, webhooks.
+{$SHIPSCOPE_DOMAIN} {
+	handle {
+		reverse_proxy shipscope-web:3000
+	}
+}
+
+# DI Decision: the event receiver (/events/<sender>, /problems/new).
+{$PDI_DOMAIN} {
+	handle {
+		reverse_proxy pdi-receiver:8787
+	}
+}
+
+# DI Decision: the remote MCP server (OAuth resource <MCP_DOMAIN>/mcp).
+{$MCP_DOMAIN} {
+	handle {
+		reverse_proxy pdi-mcp:8790
+	}
+}
+
+# DI Channels: Slack's request URLs and the messages from pdi.
+{$CHANNELS_DOMAIN} {
+	handle {
+		reverse_proxy channels:3100
+	}
+}
+
+# DI Definition: the app, its API and the Slack questions from DI Channels (/api/webhooks/channels).
+{$DEFINITION_DOMAIN} {
+	handle {
+		reverse_proxy definition:4317
+	}
+}
+
+# DI Release Control: /api/* straight to the API, so it sees the client address in X-Forwarded-For (the
+# dashboard's nginx would replace it with its own); the rest is the dashboard.
+{$RELEASE_CONTROL_DOMAIN} {
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy release-control-api:3000
+	}
+	handle {
+		reverse_proxy release-control-web:80
+	}
+}

@@ -1,1 +1,129 @@
 # di-deploy
+
+Wdrożenie Delivery Intelligence Suite na jednej maszynie z Dockerem: `compose.yaml` z Caddy (TLS, osobna domena dla
+każdej aplikacji), jednym Postgresem (osobna baza i rola dla każdej aplikacji) i aplikacjami z ich własnych obrazów.
+Dostawca maszyny jest otwarty (Hetzner wg DA4a, rozważany AWS): wystarczy maszyna z Dockerem, siedem rekordów DNS
+i porty 80/443.
+
+| Aplikacja | Repo | Usługi w compose | Domena (`.env`) |
+|---|---|---|---|
+| DI Identity | `dbqm45/di-identity` | `keycloak`, `identity`, `identity-admin` (polecenia) | `ID_DOMAIN` |
+| DI Release | `dbqm45/evdt-service-shipscope` | `shipscope-migrate`, `shipscope-web`, `shipscope-worker` | `SHIPSCOPE_DOMAIN` |
+| DI Decision | `dbqm45/pdi` | `pdi-receiver`, `pdi-mcp` | `PDI_DOMAIN`, `MCP_DOMAIN` |
+| DI Channels | `dbqm45/di-channels` | `channels` | `CHANNELS_DOMAIN` |
+| DI Definition | `dbqm45/ci_for_sdlc` | `definition` | `DEFINITION_DOMAIN` |
+| DI Release Control | `dbqm45/evdt-shipscope-flags` | `release-control-migrate`, `release-control-api`, `release-control-web` | `RELEASE_CONTROL_DOMAIN` |
+
+Konsola DI Decision zostaje lokalna do usługi pdi (DA4). W Release Control Caddy kieruje `/api/*` prosto do API, a nie
+przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób i dziennik audytu).
+
+## Co jest gdzie
+
+| Plik | Po co |
+|---|---|
+| `compose.yaml` | usługi, sieć `suite`, wolumeny; tylko Caddy wystawia porty |
+| `Caddyfile` | domena → usługa; konsola administracyjna Keycloak i realm `master` niedostępne z zewnątrz |
+| `postgres/init.sql` | rola i baza dla każdej aplikacji, bez superużytkownika i bez obchodzenia RLS; idempotentny |
+| `scripts/db-init.sh` | uruchamia `init.sql` na działającej bazie po dodaniu aplikacji (sam z siebie działa tylko przy nowym woluminie) |
+| `env.example/` | wzory `.env` (domeny, hasła baz) i `env/<aplikacja>.env` (sekrety każdej aplikacji osobno) |
+| `scripts/init.sh` | tworzy `.env` i `env/` ze wzorów, losuje hasła i klucze, wspólne sekrety par aplikacji (pdi ↔ DI Channels, pdi ↔ DI Definition, DI Channels ↔ DI Definition) i — przy prawdziwych domenach — adresy między aplikacjami oraz adresy powrotu logowania; nigdy nie nadpisuje ustawionej wartości |
+| `scripts/suite-secrets.sh` | sekrety klientów z Keycloak do `env/identity.env` i do każdej aplikacji logującej przez suitę (z `SUITE_ORGANIZATION`) |
+| `scripts/smoke.sh` | sprawdza każdą domenę z zewnątrz, także to, co ma NIE być publiczne |
+| `scripts/backup.sh`, `scripts/restore-check.sh` | kopia pięciu baz i rejestru decyzji; próba odtworzenia |
+| `tests/` | `npm test`: compose, Caddyfile i skrypty względem tego, czego potrzebują aplikacje (CI) |
+
+Sekrety nigdy nie trafiają do repo: `.env`, `env/`, `backups/` i `agent-keys/` są w `.gitignore`. Klucz prywatny
+pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
+
+## Pierwsze wdrożenie
+
+1. **Maszyna** z Dockerem (całość ok. 6–8 GB RAM; Keycloak 1–2 GB), porty 80 i 443 otwarte. Siedem rekordów DNS
+   (`id.`, `shipscope.`, `pdi.`, `mcp.`, `channels.`, `definition.`, `control.` w swojej domenie) wskazuje na jej adres.
+2. **To repo** na maszynie. Obrazy aplikacji przychodzą z GitHub Container Registry (`ghcr.io/dbqm45/…`), publikowane
+   przez workflow każdego produktu po jego testach; `*_TAG` w `.env` mówi, która wersja działa (`latest`,
+   `sha-<commit>` albo `X.Y.Z`; na serwerze przypinaj wersje, np. wg `suite.yaml` w `dbqm45/di-contract`).
+
+   ```sh
+   git clone https://github.com/dbqm45/di-deploy && cd di-deploy
+   ```
+
+   Pakiet obrazu, który GitHub utworzył jako prywatny (np. `ci_for_sdlc`), wymaga logowania raz na maszynie:
+   `docker login ghcr.io -u <login>` z tokenem z uprawnieniem `read:packages` — albo zmiany widoczności pakietu na
+   publiczną w jego ustawieniach. Budowanie zamiast pobierania (bez rejestru): repozytoria produktów obok tego
+   (`SRC`, domyślnie katalog nadrzędny) i `docker compose build`.
+
+3. **Sekrety:** `scripts/init.sh` tworzy pliki i losuje hasła oraz klucze, a na końcu wypisuje, co trzeba uzupełnić
+   ręcznie: domeny i `SUITE_ORGANIZATION` w `.env` (potem `init.sh` jeszcze raz: powiąże adresy); klient Google
+   (`env/identity.env`, przekierowanie `https://<ID_DOMAIN>/realms/suite/broker/google/endpoint`); GitHub App
+   i Atlassian (`env/shipscope.env`, klucz prywatny w jednej linii z `\n`); sekret nadawcy tf (`env/pdi.env`);
+   Slack (`env/channels.env`); pierwszy właściciel, Atlassian, poczta i AI (`env/definition.env`).
+4. **Start:**
+
+   ```sh
+   docker compose pull
+   scripts/init.sh                                         # jeszcze raz: klucze pieczętowania ShipScope z jego obrazu
+   docker compose up -d db caddy keycloak identity         # najpierw tożsamość
+   docker compose --profile admin run --rm identity-admin configure
+   scripts/suite-secrets.sh                                # sekrety klientów do aplikacji
+   docker compose up -d                                    # reszta; Release Control nie startuje bez logowania
+   scripts/smoke.sh
+   ```
+
+5. **Administrator Keycloak:** konsola tylko przez tunel SSH (`KC_HOSTNAME_ADMIN`, domyślnie `http://localhost:8080`):
+
+   ```sh
+   ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q keycloak)")
+   ssh -L 8080:$ip:8080 <maszyna>      # na swoim komputerze; konsola: http://localhost:8080/admin/
+   ```
+
+   Tam stały administrator w realmie `master` zamiast tymczasowego; nowe hasło w `.env`.
+6. **Organizacja i ludzie:** `docker compose --profile admin run --rm identity-admin org create …` i dalej wg
+   README `dbqm45/di-identity` („Polecenia”). Klucz publiczny agenta kładzie się w `agent-keys/`.
+7. **Kopie zapasowe** z crona i pierwsza próba odtworzenia:
+
+   ```sh
+   15 3 * * * cd /opt/di-deploy && scripts/backup.sh >> backups/backup.log 2>&1
+   ```
+
+   `BACKUP_REMOTE` (np. Hetzner Storage Box albo S3 przez rsync) kopiuje je poza maszynę. Po pierwszej kopii i co
+   kwartał: `scripts/restore-check.sh`.
+
+**Do sprawdzenia na prawdziwej maszynie** (próba niżej nie mogła tego zrobić): ShipScope wysyła zdarzenia do pdi
+przez publiczny adres (`safeFetch` odrzuca adresy prywatne, więc nie przez sieć compose); z kontenera
+`docker compose exec shipscope-web wget -qO- https://<PDI_DOMAIN>/` musi dojść do odbiornika (odpowiedź 405).
+
+## Aktualizacja
+
+Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
+Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), `scripts/db-init.sh` (jej baza),
+`configure` i `scripts/suite-secrets.sh`, gdy loguje przez suitę, potem `docker compose up -d`.
+ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
+przy starcie.
+
+## Próba generalna (2026-11-30)
+
+Lokalny Docker, domeny `*.suite.test`, certyfikaty lokalne Caddy (`CADDY_GLOBAL_OPTIONS=local_certs`), bez
+prawdziwych Google, GitHub i Slacka:
+
+- kroki 3–4 jak wyżej; `init.sh` drugi raz nic nie nadpisał; `smoke.sh`: 11/11;
+- ShipScope → „Sign in with the suite” → strona logowania realmu `suite` z klientem `di-release` i Google;
+- tf → pdi (`gate.requested` podpisane, przez `https://pdi.suite.test`) → pozycja skrzynki → pdi → DI Channels
+  (`/pdi/waiting`, podpis przyjęty) → Slack (fikcyjny, więc 502 — koniec próby);
+- DI Definition → pdi (`decision.recorded`) → `DEC-0001`; agent suity (`private_key_jwt`, `viewer`) przez
+  `https://mcp.suite.test/mcp`: 20 narzędzi do odczytu, `find_decisions` znalazł `DEC-0001`;
+- `backup.sh` + `restore-check.sh`: realm `suite`, ShipScope na 52 migracjach, 1 decyzja w rejestrze.
+
+Druga część tego samego dnia — DI Definition i DI Release Control dołączone do działającej suity tak, jak opisuje
+„Aktualizacja”: `init.sh` dobrał wspólne sekrety z istniejących stron i powiązał adresy, `db-init.sh` dodał dwie
+bazy (drugi raz: bez zmian), `configure` przyjął nowe adresy powrotu; `smoke.sh` 15/15; logowanie przez suitę w obu
+dochodzi do strony realmu `suite` z ich klientem; `/di-question` w Slacku (podpisany jak Slack) → DI Channels → DI
+Definition: pytanie dodane do PAY-123; kopia pięciu baz odtworzona.
+
+Trzecia część: obrazy pod nazwami z GHCR (`ghcr.io/dbqm45/…:local`, lokalnie przemianowane, bo publikacja ruszy
+dopiero po scaleniu PR-ów produktów) — wszystkie kontenery odtworzone, `smoke.sh` 15/15.
+
+Znalezione i poprawione przy próbie: DI Channels wymaga `SUITE_ISSUER`, `SUITE_CLIENT_SECRET` i `DI_IDENTITY_URL`
+razem (i https), więc ustawia je razem `suite-secrets.sh`; `identity-admin` potrzebuje loginu administratora
+Keycloak i katalogu `agent-keys/`; Postgres montuje katalog `postgres/`, nie plik (montaż pliku zostawia w kontenerze
+starą wersję po `git pull`); DI Definition z dostawcą AI wymaga modelu, więc AI jest domyślnie wyłączone; DI Release
+Control nie startuje bez logowania, stąd kolejność w kroku 4.
