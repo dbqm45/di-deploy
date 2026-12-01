@@ -54,6 +54,10 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(identity.REDIRECT_DI_DEFINITION, 'https://definition.acme.dev/*');
     assert.strictEqual(identity.REDIRECT_DI_RELEASE_CONTROL, 'https://control.acme.dev/*');
     assert.strictEqual(identity.REDIRECT_DI_ADMIN, 'https://id.acme.dev/*');
+    assert.strictEqual(identity.APP_URL_DI_RELEASE, 'https://shipscope.acme.dev');
+    assert.strictEqual(identity.APP_URL_DI_RELEASE_CONTROL, 'https://control.acme.dev');
+    assert.strictEqual(identity.APP_URL_DI_DEFINITION, 'https://definition.acme.dev');
+    assert.strictEqual(identity.APP_URL_SPRINTDECK, '');
 
     const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
     const rootBefore = fs.readFileSync(file, 'utf8');
