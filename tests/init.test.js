@@ -33,6 +33,9 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.strictEqual(channels.PDI_CHANNELS_SIGNING_SECRET, pdi.PDI_CHANNELS_SIGNING_SECRET);
     assert.strictEqual(definition.PDI_SIGNING_SECRET, pdi.PDI_CI_FOR_SDLC_SIGNING_SECRET);
     assert.strictEqual(definition.CI_CHANNELS_SIGNING_SECRET, channels.CI_CHANNELS_SIGNING_SECRET);
+    assert.match(pdi.PDI_DI_QUALITY_SIGNING_SECRET, /^[0-9a-f]{64}$/, 'the DI Quality sender secret, generated here');
+    assert.match(out, /PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality/);
+    assert.doesNotMatch(out, new RegExp(pdi.PDI_DI_QUALITY_SIGNING_SECRET), 'the secret itself is never printed');
     assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
     assert.match(out, /ShipScope sealing keys: build the images first/);
     assert.doesNotMatch(out, /^Linked:/m, 'no links while the domains are example.com');
