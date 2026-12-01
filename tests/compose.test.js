@@ -26,7 +26,8 @@ test('only Caddy publishes ports, on 80 and 443', () => {
 });
 
 test('the suite issuer is Caddy inside the network, so apps reach it without leaving the machine', () => {
-    assert.match(service('caddy'), /aliases: \["\$\{ID_DOMAIN\}"\]/);
+    // Every public name is Caddy inside the network: apps call each other without leaving the machine.
+    for (const d of ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL']) assert.match(service('caddy'), new RegExp(`aliases:[\\s\\S]*- "\\$\\{${d}_DOMAIN\\}"`), d);
     assert.match(service('identity'), /OIDC_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
     assert.match(service('pdi-mcp'), /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
 });

@@ -162,6 +162,18 @@ Definition: pytanie dodane do PAY-123; kopia pięciu baz odtworzona.
 Trzecia część: obrazy pod nazwami z GHCR (`ghcr.io/dbqm45/…:local`, lokalnie przemianowane, bo publikacja ruszy
 dopiero po scaleniu PR-ów produktów) — wszystkie kontenery odtworzone, `smoke.sh` 15/15.
 
+Czwarta część (2026-12-01), aktualizacja działającej suity do pakietów i Connections: `init.sh` dodał tylko brakujące
+wartości (sekrety czterech par konsola–aplikacja, `APP_URL_*`), niczego nie nadpisał; di-identity zastosowało migrację
+`004`; `smoke.sh` 15/15; konsola zapytała z kontenera wszystkie cztery aplikacje przez Caddy i każda odpowiedziała
+podpisanym stanem (DI Channels: Slack połączony, DI Decision: GitHub bez tokenu, DI Definition: Atlassian
+niepołączony, DI Release: przestrzeń nie powiązana z organizacją); kopia i `restore-check.sh` przeszły. Na czas próby
+aplikacje ufały lokalnemu CA Caddy przez nadpisanie compose spoza repo (`NODE_EXTRA_CA_CERTS`); na serwerze to
+certyfikaty Let's Encrypt.
+
+Znalezione i poprawione przy czwartej części: w sieci `suite` alias na Caddy miała tylko domena di-identity, więc
+aplikacje nie znajdowały się nawzajem po publicznych nazwach (konsola → aplikacje, pdi → DI Channels, DI Channels →
+DI Definition); teraz aliasy mają wszystkie domeny suity, a ruch między aplikacjami nie wychodzi z maszyny.
+
 Znalezione i poprawione przy próbie: DI Channels wymaga `SUITE_ISSUER`, `SUITE_CLIENT_SECRET` i `DI_IDENTITY_URL`
 razem (i https), więc ustawia je razem `suite-secrets.sh`; `identity-admin` potrzebuje loginu administratora
 Keycloak i katalogu `agent-keys/`; Postgres montuje katalog `postgres/`, nie plik (montaż pliku zostawia w kontenerze
