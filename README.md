@@ -124,6 +124,14 @@ Oba adresy są sekretami: idą do curla na standardowym wejściu, nigdy w linii 
 z lokalnymi certyfikatami Caddy (ważnymi kilka dni) `MONITOR_CERT_DAYS=0` wyłącza sprawdzanie certyfikatów,
 a `MONITOR_CACERT` wskazuje lokalne CA, jak `SMOKE_CACERT`.
 
+## DI Quality
+
+DI Quality (`dbqm45/qa-platform`, polecenie `qa`) nie jest usługą tej maszyny: uruchamia testy w CI projektu albo
+lokalnie i po przebiegu wysyła wynik (`tests.completed`, kontrakt 0.28.0) do odbiornika pdi, który pokazuje go przy
+bramce zmiany. `scripts/init.sh` losuje sekret nadawcy `PDI_DI_QUALITY_SIGNING_SECRET` w `env/pdi.env`; w CI z DI
+Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_EVENTS_URL=https://<PDI_DOMAIN>`
+(qa-platform `docs/ci.md`). Bez tych dwóch zmiennych `qa` niczego nie wysyła.
+
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.

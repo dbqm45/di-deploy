@@ -29,6 +29,9 @@ for key in POSTGRES_PASSWORD KEYCLOAK_DB_PASSWORD IDENTITY_DB_PASSWORD SHIPSCOPE
   env_fill .env "$key" "$(random_hex 24)"
 done
 env_fill env/identity.env DI_EVENTS_SECRET "$(random_hex 32)"
+# DI Quality (qa-platform) runs in a project's CI, not here: it signs its tests.completed with this secret, so the same
+# value goes to that CI as QA_PDI_SIGNING_SECRET (README.md, "DI Quality").
+env_fill env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET "$(random_hex 32)"
 env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
 for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
   env_fill env/definition.env "$key" "$(random_hex 32)"
@@ -68,6 +71,7 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
 fi
 
+echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"
 echo "To fill in by hand:"
 for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env CHANNELS_DOMAIN" \
   ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
