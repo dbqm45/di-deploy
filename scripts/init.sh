@@ -39,6 +39,8 @@ done
 # The Admin Console asks each app for the state of its connections (Connections page); one secret per pair.
 shared x env/identity.env CONNECTIONS_SECRET_DI_RELEASE env/shipscope.env SUITE_CONNECTIONS_SECRET
 shared x env/identity.env CONNECTIONS_SECRET_DI_DEFINITION env/definition.env CI_SUITE_CONNECTIONS_SECRET
+shared x env/identity.env CONNECTIONS_SECRET_DI_DECISION env/pdi.env PDI_SUITE_CONNECTIONS_SECRET
+shared x env/identity.env CONNECTIONS_SECRET_DI_CHANNELS env/channels.env SUITE_CONNECTIONS_SECRET
 # pdi signs what DI Channels and DI Definition check, and checks what DI Definition sends: one secret per pair.
 shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
 shared x env/pdi.env PDI_CI_FOR_SDLC_SIGNING_SECRET env/definition.env PDI_SIGNING_SECRET
@@ -72,6 +74,9 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   env_fill env/identity.env APP_URL_DI_RELEASE "https://$shipscope"
   env_fill env/identity.env APP_URL_DI_RELEASE_CONTROL "https://$control"
   env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
+  # No settings page, but the console asks them about their connections (Connections).
+  env_fill env/identity.env APP_URL_DI_DECISION "https://$pdi"
+  env_fill env/identity.env APP_URL_DI_CHANNELS "https://$channels"
 fi
 
 echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"

@@ -160,6 +160,7 @@ services:
       PDI_REGISTRY_PATH: /data/registry
       PDI_RECEIVER_HOST: 0.0.0.0
       PDI_RECEIVER_PORT: "8787"
+      PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
     volumes:
       - pdi-registry:/data/registry
 
@@ -187,6 +188,7 @@ services:
     env_file: env/channels.env
     environment:
       PORT: "3100"
+      SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
 
   # --- DI Definition (ci_for_sdlc): one process; its schema migrates at start. Its role never bypasses RLS (the
   # app refuses to start in production otherwise). ---

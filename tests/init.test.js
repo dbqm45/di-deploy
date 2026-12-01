@@ -38,6 +38,9 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.strictEqual(read('env/shipscope.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_RELEASE);
     assert.strictEqual(definition.CI_SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_DEFINITION);
     assert.notStrictEqual(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, identityEnv.CONNECTIONS_SECRET_DI_DEFINITION, 'one secret per pair');
+    assert.strictEqual(read('env/pdi.env').PDI_SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_DECISION);
+    assert.strictEqual(read('env/channels.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_CHANNELS);
+    assert.strictEqual(new Set(['RELEASE', 'DEFINITION', 'DECISION', 'CHANNELS'].map((a) => identityEnv[`CONNECTIONS_SECRET_DI_${a}`])).size, 4, 'one secret per pair');
     assert.match(pdi.PDI_DI_QUALITY_SIGNING_SECRET, /^[0-9a-f]{64}$/, 'the DI Quality sender secret, generated here');
     assert.match(out, /PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality/);
     assert.doesNotMatch(out, new RegExp(pdi.PDI_DI_QUALITY_SIGNING_SECRET), 'the secret itself is never printed');
@@ -65,6 +68,8 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(identity.APP_URL_DI_RELEASE, 'https://shipscope.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_RELEASE_CONTROL, 'https://control.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_DEFINITION, 'https://definition.acme.dev');
+    assert.strictEqual(identity.APP_URL_DI_DECISION, `https://${read('.env').PDI_DOMAIN}`);
+    assert.strictEqual(identity.APP_URL_DI_CHANNELS, `https://${read('.env').CHANNELS_DOMAIN}`);
     assert.strictEqual(identity.APP_URL_SPRINTDECK, '');
 
     const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
