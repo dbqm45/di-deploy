@@ -11,6 +11,12 @@ check() { # check EXPECTED_STATUS URL [what]
   got="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "$2" || true)"
   if [ "$got" = "$1" ]; then echo "ok   $got $2${3:+  ($3)}"; else echo "FAIL $got (want $1) $2${3:+  ($3)}"; failed=1; fi
 }
+signin() { # signin URL what: the sign-in redirects to the suite realm and asks for the roles of every organization
+  loc="$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "$1" || true)"
+  if printf '%s' "$loc" | grep -q "^$id/realms/suite/protocol/openid-connect/auth?" && printf '%s' "$loc" | grep -Eq 'scope=[^&]*organization(%3A|:)(%2A|\*)'; then
+    echo "ok   sign-in asks for organization:* $1  ($2)"
+  else echo "FAIL sign-in does not go to the suite realm with organization:* $1  ($2)"; failed=1; fi
+}
 
 id="https://$(env_get .env ID_DOMAIN)"
 check 200 "$id/realms/suite/.well-known/openid-configuration" "suite realm"
@@ -34,5 +40,11 @@ control="https://$(env_get .env RELEASE_CONTROL_DOMAIN)"
 check 200 "$control/" "DI Release Control dashboard"
 check 200 "$control/api/health" "DI Release Control API"
 check 401 "$control/api/me" "DI Release Control needs a login"
+
+# Roles are held per organization: an app that does not ask for organization:* sees no role at all.
+signin "$id/admin/login" "Admin Console"
+signin "https://$(env_get .env SHIPSCOPE_DOMAIN)/auth/suite/login" "DI Release"
+signin "https://$(env_get .env DEFINITION_DOMAIN)/api/auth/suite/login" "DI Definition"
+signin "$control/api/auth/login" "DI Release Control"
 
 [ "$failed" = 0 ] && echo "smoke: all ok" || { echo "smoke: failed" >&2; exit 1; }
