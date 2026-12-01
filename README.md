@@ -170,6 +170,10 @@ niepołączony, DI Release: przestrzeń nie powiązana z organizacją); kopia i 
 aplikacje ufały lokalnemu CA Caddy przez nadpisanie compose spoza repo (`NODE_EXTRA_CA_CERTS`); na serwerze to
 certyfikaty Let's Encrypt.
 
+Piąta część (2026-12-01): Keycloak 26.4 → 26.7 na działającej suicie (krok 1 planu ról per organizacja w
+`dbqm45/di-identity`): baza Keycloak zaktualizowana przy starcie, `configure` przeszedł, `smoke.sh` 15/15, strona
+logowania realmu dla `di-release` i `di-admin`, konsola dalej dostaje stan połączeń od czterech aplikacji.
+
 Znalezione i poprawione przy czwartej części: w sieci `suite` alias na Caddy miała tylko domena di-identity, więc
 aplikacje nie znajdowały się nawzajem po publicznych nazwach (konsola → aplikacje, pdi → DI Channels, DI Channels →
 DI Definition); teraz aliasy mają wszystkie domeny suity, a ruch między aplikacjami nie wychodzi z maszyny.
