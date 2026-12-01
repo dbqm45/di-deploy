@@ -140,6 +140,15 @@ Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), 
 ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
 przy starcie.
 
+Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
+`organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
+uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko
+wypisuje, kto ma rolę w całym realmie i do których organizacji trafi. Po przejrzeniu tej listy uruchom to samo z
+`apply`. Osoby w kilku organizacjach dostają rolę w każdej i są wypisane do przeglądu. Kto nie należy do żadnej
+organizacji, zostaje bez zmian, a decyzję podejmuje administrator. Ponowne uruchomienie kończy się komunikatem
+„nothing to move”. Do tego czasu aplikacje nie widzą ról nadanych w całym realmie, więc te dwa kroki wykonaj zaraz po
+aktualizacji.
+
 ## Próba generalna (2026-11-30)
 
 Lokalny Docker, domeny `*.suite.test`, certyfikaty lokalne Caddy (`CADDY_GLOBAL_OPTIONS=local_certs`), bez
@@ -173,6 +182,20 @@ certyfikaty Let's Encrypt.
 Piąta część (2026-12-01): Keycloak 26.4 → 26.7 na działającej suicie (krok 1 planu ról per organizacja w
 `dbqm45/di-identity`): baza Keycloak zaktualizowana przy starcie, `configure` przeszedł, `smoke.sh` 15/15, strona
 logowania realmu dla `di-release` i `di-admin`, konsola dalej dostaje stan połączeń od czterech aplikacji.
+
+Szósta część (2026-12-01): role per organizacja na działającej suicie, z obrazami z `main` wszystkich aplikacji
+(di-identity 0.1.23, DI Release 0.2.78, DI Release Control 0.7.8, DI Definition 0.1.77, pdi i DI Channels z `main`).
+`configure` usunął własny mapper `organization` ze scope `suite-identity`. `roles migrate` wypisał jedną rolę do
+przeniesienia (agent `agent-tomasz-acme`, `di-decision:viewer` → `acme`), `apply` ją przeniósł, a kolejne
+uruchomienie zakończyło się komunikatem „nothing to move”. Token agenta (`private_key_jwt`) z `organization:*` niesie
+rolę tylko pod `organization.acme.resource_access` i ma `di-decision` w `aud`; bez tego zakresu nie niesie żadnej
+roli. Claim był taki sam w 10 tokenach na 10. MCP pdi przyjął ten token: `find_decisions` odpowiada, a zapis kończy
+się odmową „Agents only read” (DI4). Logowanie w di-admin, DI Release, DI Release Control i DI Definition prowadzi do
+realmu `suite` z `organization:*`. `smoke.sh` przeszedł 15 z 15 sprawdzeń, a konsola dostaje podpisany stan połączeń
+od czterech aplikacji. Nadpisanie z CA na czas próby musi obejmować także `release-control-api` (Node) oraz
+`pdi-receiver` i `pdi-mcp`. Te dwie usługi są w Pythonie i czytają `SSL_CERT_FILE`, więc dostają systemowe CA razem z
+certyfikatem głównym Caddy w jednym pliku. Bez tego Release Control nie czyta metadanych OIDC, a MCP odrzuca każdy
+token. Na serwerze tego problemu nie ma, bo działają certyfikaty Let's Encrypt.
 
 Znalezione i poprawione przy czwartej części: w sieci `suite` alias na Caddy miała tylko domena di-identity, więc
 aplikacje nie znajdowały się nawzajem po publicznych nazwach (konsola → aplikacje, pdi → DI Channels, DI Channels →
