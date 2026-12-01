@@ -32,9 +32,17 @@ services:
       - caddy:/data
     networks:
       suite:
-        # Apps read the suite's issuer at https://ID_DOMAIN; inside this network the name is Caddy itself, so the
-        # request does not leave the machine and come back through its public address.
-        aliases: ["${ID_DOMAIN}"]
+        # Apps call each other by their public names (the suite's issuer at https://ID_DOMAIN, pdi → DI Channels, DI
+        # Channels → DI Definition, the Admin Console → each app's connections, …); inside this network every name is
+        # Caddy itself, so a request does not leave the machine and come back through its public address.
+        aliases:
+          - "${ID_DOMAIN}"
+          - "${SHIPSCOPE_DOMAIN}"
+          - "${PDI_DOMAIN}"
+          - "${MCP_DOMAIN}"
+          - "${CHANNELS_DOMAIN}"
+          - "${DEFINITION_DOMAIN}"
+          - "${RELEASE_CONTROL_DOMAIN}"
 
   db:
     image: postgres:16-alpine
