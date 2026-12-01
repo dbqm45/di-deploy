@@ -1,0 +1,28 @@
+# Rehearsal only (README.md, "Próba generalna"): with CADDY_GLOBAL_OPTIONS=local_certs Caddy signs the suite's
+# domains with its own local CA, which the apps do not trust when they call each other over https. This overlay makes
+# them trust it; scripts/rehearsal-ca.sh writes the two files it mounts (rehearsal/ca/, ignored by git). Never on a
+# server: there Let's Encrypt certificates are trusted as they are. Paths are relative to the project directory (the
+# repository root), not to this file.
+#   scripts/rehearsal-ca.sh
+#   docker compose -f compose.yaml -f rehearsal/compose.yaml up -d
+x-node-ca: &node-ca
+  environment:
+    NODE_EXTRA_CA_CERTS: /rehearsal-ca/root.crt
+  volumes:
+    - ./rehearsal/ca/root.crt:/rehearsal-ca/root.crt:ro
+# pdi is Python: it reads SSL_CERT_FILE, one file with the image's own CAs and Caddy's root.
+x-python-ca: &python-ca
+  environment:
+    SSL_CERT_FILE: /rehearsal-ca/bundle.crt
+  volumes:
+    - ./rehearsal/ca/bundle.crt:/rehearsal-ca/bundle.crt:ro
+services:
+  identity: *node-ca
+  identity-admin: *node-ca
+  channels: *node-ca
+  definition: *node-ca
+  shipscope-web: *node-ca
+  shipscope-worker: *node-ca
+  release-control-api: *node-ca
+  pdi-receiver: *python-ca
+  pdi-mcp: *python-ca

@@ -40,3 +40,26 @@ test('every script is POSIX sh with set -eu, run from the repo root', () => {
         execFileSync('sh', ['-n', path.join(ROOT, 'scripts', name)]);
     }
 });
+
+test('the node checks parse and agent-check needs every argument', () => {
+    for (const name of ['agent-check.mjs', 'suite-check-connections.mjs']) execFileSync(process.execPath, ['--check', path.join(ROOT, 'scripts', name)]);
+    let out = '';
+    try {
+        execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'agent-check.mjs'), '--org', 'acme'], { stdio: 'pipe' });
+    } catch (err) {
+        out = err.stderr.toString();
+        assert.strictEqual(err.status, 2);
+    }
+    assert.match(out, /usage: node scripts\/agent-check\.mjs/);
+});
+
+test('the rehearsal overlay stays out of a server start and its CA out of git', () => {
+    const overlay = fs.readFileSync(path.join(ROOT, 'rehearsal', 'compose.yaml'), 'utf8');
+    for (const service of ['identity', 'channels', 'definition', 'shipscope-web', 'shipscope-worker', 'release-control-api', 'pdi-receiver', 'pdi-mcp']) {
+        assert.match(overlay, new RegExp(`^  ${service}: \\*`, 'm'), service);
+    }
+    // Mounts resolve against the project directory (the repo root), so they must name rehearsal/ca/.
+    for (const mount of overlay.match(/^\s+- \S+:\/rehearsal-ca\//gm)) assert.match(mount, /- \.\/rehearsal\/ca\//);
+    assert.match(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8'), /^rehearsal\/ca\/$/m);
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'compose.yaml'), 'utf8'), /rehearsal|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE/);
+});

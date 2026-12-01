@@ -7,3 +7,5 @@ agent-keys/
 monitor/
 node_modules/
 tests/.tmp-*
+# The rehearsal's local CA (scripts/rehearsal-ca.sh).
+rehearsal/ca/

@@ -29,6 +29,8 @@ przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób
 | `scripts/init.sh` | tworzy `.env` i `env/` ze wzorów, losuje hasła i klucze, wspólne sekrety par aplikacji (pdi ↔ DI Channels, pdi ↔ DI Definition, DI Channels ↔ DI Definition) i — przy prawdziwych domenach — adresy między aplikacjami oraz adresy powrotu logowania; nigdy nie nadpisuje ustawionej wartości |
 | `scripts/suite-secrets.sh` | sekrety klientów z Keycloak do `env/identity.env` i do każdej aplikacji logującej przez suitę (z `SUITE_ORGANIZATION`) |
 | `scripts/smoke.sh` | sprawdza każdą domenę z zewnątrz, także to, co ma NIE być publiczne |
+| `scripts/suite-check.sh`, `scripts/agent-check.mjs` | sprawdzenie całości: stan połączeń z konsoli, DI Release → pdi przez publiczny adres; agent przez MCP (na komputerze właściciela) |
+| `rehearsal/compose.yaml`, `scripts/rehearsal-ca.sh` | tylko próba generalna: aplikacje ufają lokalnemu CA Caddy |
 | `scripts/backup.sh`, `scripts/restore-check.sh` | kopia pięciu baz i rejestru decyzji; próba odtworzenia |
 | `scripts/monitor.sh` | co 5 minut z crona: kontenery, zdrowie aplikacji z zewnątrz, certyfikaty, dysk, wiek kopii; alarm na webhook, sygnał życia na zewnątrz |
 | `tests/` | `npm test`: compose, Caddyfile i skrypty względem tego, czego potrzebują aplikacje (CI) |
@@ -68,6 +70,7 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
    scripts/suite-secrets.sh                                # sekrety klientów do aplikacji
    docker compose up -d                                    # reszta; Release Control nie startuje bez logowania
    scripts/smoke.sh
+   scripts/suite-check.sh <alias organizacji>               # gdy organizacja już jest (krok 6)
    ```
 
 5. **Administrator Keycloak:** konsola tylko przez tunel SSH (`KC_HOSTNAME_ADMIN`, domyślnie `http://localhost:8080`):
@@ -90,9 +93,21 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
    kwartał: `scripts/restore-check.sh`.
 8. **Monitorowanie** (niżej): `ALERT_WEBHOOK_URL` i `MONITOR_PING_URL` w `.env`, `scripts/monitor.sh` w cronie.
 
-**Do sprawdzenia na prawdziwej maszynie** (próba niżej nie mogła tego zrobić): ShipScope wysyła zdarzenia do pdi
-przez publiczny adres (`safeFetch` odrzuca adresy prywatne, więc nie przez sieć compose); z kontenera
-`docker compose exec shipscope-web wget -qO- https://<PDI_DOMAIN>/` musi dojść do odbiornika (odpowiedź 405).
+## Sprawdzenie całości
+
+Po starcie i po każdej aktualizacji, w tej kolejności:
+
+1. `scripts/smoke.sh` sprawdza z zewnątrz każdą domenę przez Caddy i TLS, w tym to, co nie może być publiczne. Sprawdza
+   też, że logowanie w Admin Console, DI Release, DI Definition i DI Release Control prowadzi do realmu `suite` z
+   zakresem `organization:*`. Bez tego zakresu aplikacja nie widzi żadnej roli.
+2. `scripts/suite-check.sh <alias organizacji>` sprawdza to, czego nie widać z zewnątrz. Konsola pyta każdą aplikację
+   o stan połączeń organizacji, tak samo jak robi to strona Applications. DI Release dochodzi do odbiornika pdi przez
+   jego publiczny adres, a tamtędy idą zdarzenia, bo `safeFetch` odrzuca adresy prywatne.
+3. `node scripts/agent-check.mjs --key <klucz prywatny agenta> --client agent-<persona>-<org> --org <alias> --id
+   https://<ID_DOMAIN> --mcp https://<MCP_DOMAIN>` uruchamia właściciel agenta na swoim komputerze, z Node 20, bo klucz
+   prywatny nigdy nie trafia na serwer. Skrypt sprawdza, że token bez `organization:*` nie niesie żadnej roli, że z
+   tym zakresem niesie role tylko tej organizacji i ma `di-decision` w `aud`, że MCP pdi go przyjmuje, odczyt działa,
+   a zapis jest odrzucony (DI4). Niczego nie zapisuje.
 
 ## Monitorowanie
 
@@ -140,6 +155,15 @@ Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), 
 ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
 przy starcie.
 
+Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
+`organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
+uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko
+wypisuje, kto ma rolę w całym realmie i do których organizacji trafi. Po przejrzeniu tej listy uruchom to samo z
+`apply`. Osoby w kilku organizacjach dostają rolę w każdej i są wypisane do przeglądu. Kto nie należy do żadnej
+organizacji, zostaje bez zmian, a decyzję podejmuje administrator. Ponowne uruchomienie kończy się komunikatem
+„nothing to move”. Do tego czasu aplikacje nie widzą ról nadanych w całym realmie, więc te dwa kroki wykonaj zaraz po
+aktualizacji.
+
 ## Próba generalna (2026-11-30)
 
 Lokalny Docker, domeny `*.suite.test`, certyfikaty lokalne Caddy (`CADDY_GLOBAL_OPTIONS=local_certs`), bez
@@ -170,9 +194,31 @@ niepołączony, DI Release: przestrzeń nie powiązana z organizacją); kopia i 
 aplikacje ufały lokalnemu CA Caddy przez nadpisanie compose spoza repo (`NODE_EXTRA_CA_CERTS`); na serwerze to
 certyfikaty Let's Encrypt.
 
+Powtórzenie próby: `CADDY_GLOBAL_OPTIONS=local_certs` w `.env`, domeny `*.suite.test` w `/etc/hosts` (127.0.0.1),
+po pierwszym starcie Caddy `scripts/rehearsal-ca.sh`, potem `docker compose -f compose.yaml -f rehearsal/compose.yaml
+up -d`. Nakładka sprawia, że aplikacje ufają lokalnemu CA Caddy: usługi w Node przez `NODE_EXTRA_CA_CERTS`, pdi w
+Pythonie przez `SSL_CERT_FILE`. `smoke.sh` i `monitor.sh` dostają to CA przez `SMOKE_CACERT=rehearsal/ca/root.crt` i
+`MONITOR_CACERT`, a `agent-check.mjs` przez `NODE_EXTRA_CA_CERTS`. Na serwerze żadne z tych ustawień nie jest
+potrzebne.
+
 Piąta część (2026-12-01): Keycloak 26.4 → 26.7 na działającej suicie (krok 1 planu ról per organizacja w
 `dbqm45/di-identity`): baza Keycloak zaktualizowana przy starcie, `configure` przeszedł, `smoke.sh` 15/15, strona
 logowania realmu dla `di-release` i `di-admin`, konsola dalej dostaje stan połączeń od czterech aplikacji.
+
+Szósta część (2026-12-01): role per organizacja na działającej suicie, z obrazami z `main` wszystkich aplikacji
+(di-identity 0.1.23, DI Release 0.2.78, DI Release Control 0.7.8, DI Definition 0.1.77, pdi i DI Channels z `main`).
+`configure` usunął własny mapper `organization` ze scope `suite-identity`. `roles migrate` wypisał jedną rolę do
+przeniesienia (agent `agent-tomasz-acme`, `di-decision:viewer` → `acme`), `apply` ją przeniósł, a kolejne
+uruchomienie zakończyło się komunikatem „nothing to move”. Token agenta (`private_key_jwt`) z `organization:*` niesie
+rolę tylko pod `organization.acme.resource_access` i ma `di-decision` w `aud`; bez tego zakresu nie niesie żadnej
+roli. Claim był taki sam w 10 tokenach na 10. MCP pdi przyjął ten token: `find_decisions` odpowiada, a zapis kończy
+się odmową „Agents only read” (DI4). Logowanie w di-admin, DI Release, DI Release Control i DI Definition prowadzi do
+realmu `suite` z `organization:*`. `smoke.sh` przeszedł 15 z 15 sprawdzeń, a konsola dostaje podpisany stan połączeń
+od czterech aplikacji. Nadpisanie z CA (dotąd spoza repo) nie obejmowało `release-control-api` ani pdi: Release
+Control nie czytał metadanych OIDC, a MCP odrzucał każdy token. Teraz nakładka jest w repo (`rehearsal/compose.yaml`,
+`scripts/rehearsal-ca.sh`) i obejmuje wszystkie usługi, które łączą się przez https. Po próbie powstały też
+`scripts/suite-check.sh` i `scripts/agent-check.mjs` (sekcja „Sprawdzenie całości”) oraz sprawdzenie zakresu
+logowania w `smoke.sh`; na próbie: smoke 19/19, `suite-check` i `agent-check` bez błędów.
 
 Znalezione i poprawione przy czwartej części: w sieci `suite` alias na Caddy miała tylko domena di-identity, więc
 aplikacje nie znajdowały się nawzajem po publicznych nazwach (konsola → aplikacje, pdi → DI Channels, DI Channels →
