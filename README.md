@@ -220,6 +220,16 @@ Control nie czytał metadanych OIDC, a MCP odrzucał każdy token. Teraz nakład
 `scripts/suite-check.sh` i `scripts/agent-check.mjs` (sekcja „Sprawdzenie całości”) oraz sprawdzenie zakresu
 logowania w `smoke.sh`; na próbie: smoke 19/19, `suite-check` i `agent-check` bez błędów.
 
+Siódma część (2026-12-01): pełna sekwencja z „Pierwsze wdrożenie” i „Sprawdzenie całości”, z obrazami z `main` po
+scaleniu kart MCP Apps w pdi i poprawek DI Release 0.2.79, z nakładką `rehearsal/compose.yaml`. `init.sh` uruchomiony
+drugi raz niczego nie nadpisał. Wszystkie 12 kontenerów działa. `configure` przeszedł bez błędów. `roles migrate`
+zakończył się komunikatem „nothing to move”. `smoke.sh` przeszedł 19 z 19 sprawdzeń. `suite-check.sh acme` bez
+błędów: cztery aplikacje odpowiadają konsoli, DI Release dochodzi do pdi (405). `agent-check.mjs` przeszedł 9 z 9.
+`backup.sh` i `restore-check.sh` przeszły: realm `suite`, ShipScope na 52 migracjach, schematy DI Definition i DI
+Release Control, 1 decyzja. `monitor.sh` zgłosił tylko certyfikaty lokalnego CA Caddy, które wygasają w ciągu 14 dni;
+to oczekiwane w próbie. Na serwerze zostaje sprawdzić to, czego próba nie może: Let's Encrypt, logowanie prawdziwym
+kontem Google i ruch DI Release → pdi przez publiczny adres.
+
 Znalezione i poprawione przy czwartej części: w sieci `suite` alias na Caddy miała tylko domena di-identity, więc
 aplikacje nie znajdowały się nawzajem po publicznych nazwach (konsola → aplikacje, pdi → DI Channels, DI Channels →
 DI Definition); teraz aliasy mają wszystkie domeny suity, a ruch między aplikacjami nie wychodzi z maszyny.
