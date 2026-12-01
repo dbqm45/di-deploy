@@ -36,6 +36,9 @@ env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
 for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
   env_fill env/definition.env "$key" "$(random_hex 32)"
 done
+# The Admin Console asks each app for the state of its connections (Connections page); one secret per pair.
+shared x env/identity.env CONNECTIONS_SECRET_DI_RELEASE env/shipscope.env SUITE_CONNECTIONS_SECRET
+shared x env/identity.env CONNECTIONS_SECRET_DI_DEFINITION env/definition.env CI_SUITE_CONNECTIONS_SECRET
 # pdi signs what DI Channels and DI Definition check, and checks what DI Definition sends: one secret per pair.
 shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
 shared x env/pdi.env PDI_CI_FOR_SDLC_SIGNING_SECRET env/definition.env PDI_SIGNING_SECRET

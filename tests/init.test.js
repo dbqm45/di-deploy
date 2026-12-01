@@ -33,6 +33,11 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.strictEqual(channels.PDI_CHANNELS_SIGNING_SECRET, pdi.PDI_CHANNELS_SIGNING_SECRET);
     assert.strictEqual(definition.PDI_SIGNING_SECRET, pdi.PDI_CI_FOR_SDLC_SIGNING_SECRET);
     assert.strictEqual(definition.CI_CHANNELS_SIGNING_SECRET, channels.CI_CHANNELS_SIGNING_SECRET);
+    const identityEnv = read('env/identity.env');
+    assert.match(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, /^[0-9a-f]{64}$/);
+    assert.strictEqual(read('env/shipscope.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_RELEASE);
+    assert.strictEqual(definition.CI_SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_DEFINITION);
+    assert.notStrictEqual(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, identityEnv.CONNECTIONS_SECRET_DI_DEFINITION, 'one secret per pair');
     assert.match(pdi.PDI_DI_QUALITY_SIGNING_SECRET, /^[0-9a-f]{64}$/, 'the DI Quality sender secret, generated here');
     assert.match(out, /PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality/);
     assert.doesNotMatch(out, new RegExp(pdi.PDI_DI_QUALITY_SIGNING_SECRET), 'the secret itself is never printed');
