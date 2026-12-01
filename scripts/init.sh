@@ -62,6 +62,10 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   env_fill env/identity.env REDIRECT_DI_DEFINITION "https://$definition/*"
   env_fill env/identity.env REDIRECT_DI_RELEASE_CONTROL "https://$control/*"
   env_fill env/identity.env REDIRECT_DI_ADMIN "https://$id/*"
+  # Admin Console "Applications" (AC2): each app's address, for its "Open settings" link.
+  env_fill env/identity.env APP_URL_DI_RELEASE "https://$shipscope"
+  env_fill env/identity.env APP_URL_DI_RELEASE_CONTROL "https://$control"
+  env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
 fi
 
 echo "To fill in by hand:"
