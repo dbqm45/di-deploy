@@ -54,6 +54,16 @@ test('pdi: receiver and MCP share the registry volume; MCP listens beyond loopba
     for (const name of ['pdi-receiver', 'pdi-mcp']) assert.match(service(name), /pdi-registry:\/data\/registry/, name);
     assert.match(service('pdi-mcp'), /PDI_MCP_LISTEN: 0\.0\.0\.0/);
     assert.match(service('pdi-mcp'), /PDI_MCP_PUBLIC_URL: https:\/\/\$\{MCP_DOMAIN\}/);
+    assert.match(service('pdi-mcp'), /PDI_SERVICE_CLIENTS: di-definition/, 'only DI Definition reads decisions as a service');
+});
+
+test('pdi console: the registry volume, its public address and the suite sign-in', () => {
+    const console = service('pdi-console');
+    assert.match(console, /pdi-registry:\/data\/registry/);
+    assert.match(console, /command: \["pdi-console"\]/);
+    assert.match(console, /PDI_CONSOLE_PUBLIC_URL: https:\/\/\$\{DECIDE_DOMAIN\}/);
+    assert.match(console, /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
+    assert.doesNotMatch(console, /ports:/, 'only Caddy publishes ports');
 });
 
 test('channels: its delivery marks live in a volume, so a restart does not send a retried message twice', () => {
@@ -62,7 +72,7 @@ test('channels: its delivery marks live in a volume, so a restart does not send 
 });
 
 test('each app reads only its own env file', () => {
-    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control' };
+    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', 'pdi-console': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control' };
     for (const [name, app] of Object.entries(own)) {
         const files = [...service(name).matchAll(/env\/([a-z-]+)\.env/g)].map((m) => m[1]);
         assert.deepStrictEqual(files, [app], name);

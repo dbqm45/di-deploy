@@ -33,6 +33,11 @@ check 200 "$mcp/.well-known/oauth-protected-resource/mcp" "MCP resource metadata
 resource="$(curl -s --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "$mcp/.well-known/oauth-protected-resource/mcp" | sed -n 's/.*"resource":"\([^"]*\)".*/\1/p')"
 if [ "$resource" = "$mcp/mcp" ]; then echo "ok   MCP resource is $resource"; else echo "FAIL MCP resource is '$resource' (want $mcp/mcp)"; failed=1; fi
 
+decide="https://$(env_get .env DECIDE_DOMAIN)"
+loc="$(curl -s -o /dev/null -D - --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "$decide/" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
+if [ "$loc" = "/login" ]; then echo "ok   $decide/ sends a guest to /login  (DI Decision console)"
+else echo "FAIL $decide/ sends a guest to '$loc' (want /login)  (DI Decision console)"; failed=1; fi
+
 check 200 "https://$(env_get .env CHANNELS_DOMAIN)/health" "DI Channels"
 check 200 "https://$(env_get .env DEFINITION_DOMAIN)/api/health" "DI Definition"
 check 401 "https://$(env_get .env DEFINITION_DOMAIN)/api/items" "DI Definition reads need a login"

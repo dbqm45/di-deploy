@@ -9,12 +9,16 @@ i porty 80/443.
 |---|---|---|---|
 | DI Identity | `dbqm45/di-identity` | `keycloak`, `identity`, `identity-admin` (polecenia) | `ID_DOMAIN` |
 | DI Release | `dbqm45/evdt-service-shipscope` | `shipscope-migrate`, `shipscope-web`, `shipscope-worker` | `SHIPSCOPE_DOMAIN` |
-| DI Decision | `dbqm45/pdi` | `pdi-receiver`, `pdi-mcp` | `PDI_DOMAIN`, `MCP_DOMAIN` |
+| DI Decision | `dbqm45/pdi` | `pdi-receiver`, `pdi-mcp`, `pdi-console` | `PDI_DOMAIN`, `MCP_DOMAIN`, `DECIDE_DOMAIN` |
 | DI Channels | `dbqm45/di-channels` | `channels` | `CHANNELS_DOMAIN` |
 | DI Definition | `dbqm45/ci_for_sdlc` | `definition` | `DEFINITION_DOMAIN` |
 | DI Release Control | `dbqm45/evdt-shipscope-flags` | `release-control-migrate`, `release-control-api`, `release-control-web` | `RELEASE_CONTROL_DOMAIN` |
 
-Konsola DI Decision zostaje lokalna do usługi pdi (DA4). W Release Control Caddy kieruje `/api/*` prosto do API, a nie
+Konsola DI Decision (`pdi-console`, DA4) działa pod `DECIDE_DOMAIN`: logowanie przez suitę (klient `di-decision`,
+`PDI_SUITE_CLIENT_SECRET` w `env/pdi.env` od `suite-secrets.sh`), ten sam rejestr co odbiornik i MCP. Bez sekretu
+konsola nie startuje i restartuje się, dopóki `suite-secrets.sh` go nie wpisze. DI Definition czyta kopię indeksu
+decyzji przez API MCP (`CI_PDI_URL`) własnym kontem usługowym (rola `di-decision:decisions-reader`; pdi przyjmuje je
+tylko od klientów z `PDI_SERVICE_CLIENTS`). W Release Control Caddy kieruje `/api/*` prosto do API, a nie
 przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób i dziennik audytu).
 
 ## Co jest gdzie
@@ -40,8 +44,8 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
 
 ## Pierwsze wdrożenie
 
-1. **Maszyna** z Dockerem (całość ok. 6–8 GB RAM; Keycloak 1–2 GB), porty 80 i 443 otwarte. Siedem rekordów DNS
-   (`id.`, `shipscope.`, `pdi.`, `mcp.`, `channels.`, `definition.`, `control.` w swojej domenie) wskazuje na jej adres.
+1. **Maszyna** z Dockerem (całość ok. 6–8 GB RAM; Keycloak 1–2 GB), porty 80 i 443 otwarte. Osiem rekordów DNS
+   (`id.`, `shipscope.`, `pdi.`, `mcp.`, `decide.`, `channels.`, `definition.`, `control.` w swojej domenie) wskazuje na jej adres.
 2. **To repo** na maszynie. Obrazy aplikacji przychodzą z GitHub Container Registry (`ghcr.io/dbqm45/…`), publikowane
    przez workflow każdego produktu po jego testach; `*_TAG` w `.env` mówi, która wersja działa (`latest`,
    `sha-<commit>` albo `X.Y.Z`; na serwerze przypinaj wersje, np. wg `suite.yaml` w `dbqm45/di-contract`).
@@ -152,6 +156,13 @@ Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
 Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), `scripts/db-init.sh` (jej baza),
 `configure` i `scripts/suite-secrets.sh`, gdy loguje przez suitę, potem `docker compose up -d`.
+
+Raz, przy dodaniu konsoli DI Decision (`pdi-console`): rekord DNS `decide.`, `DECIDE_DOMAIN` w `.env`, potem
+`scripts/init.sh`. Na maszynie, która już działa, `init.sh` nie nadpisuje ustawionych wartości, więc w
+`env/identity.env` zmień ręcznie `APP_URL_DI_DECISION` (dotąd adres odbiornika) na `https://<DECIDE_DOMAIN>`;
+`REDIRECT_DI_DECISION` i `PDI_CONSOLE_URL` wpisze sam. Następnie `configure` (adres powrotu i rola
+`decisions-reader` dla DI Definition; di-identity z `serviceOnlyRoles`), `scripts/suite-secrets.sh` (sekret konsoli
+i `CI_PDI_URL` DI Definition) i `docker compose up -d`.
 ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
 przy starcie.
 

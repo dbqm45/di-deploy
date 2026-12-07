@@ -26,3 +26,4 @@ services:
   release-control-api: *node-ca
   pdi-receiver: *python-ca
   pdi-mcp: *python-ca
+  pdi-console: *python-ca

@@ -60,28 +60,31 @@ fi
 # Addresses between apps, once the domains are real (run again after setting them).
 domain() { d="$(env_get .env "$1")"; case "$d" in "" | *example.com) return 1 ;; esac; printf '%s' "$d"; }
 if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain CHANNELS_DOMAIN)" \
-  && definition="$(domain DEFINITION_DOMAIN)" && control="$(domain RELEASE_CONTROL_DOMAIN)" && shipscope="$(domain SHIPSCOPE_DOMAIN)"; then
+  && definition="$(domain DEFINITION_DOMAIN)" && control="$(domain RELEASE_CONTROL_DOMAIN)" && shipscope="$(domain SHIPSCOPE_DOMAIN)" \
+  && decide="$(domain DECIDE_DOMAIN)"; then
   echo "Linked:"
   env_fill env/pdi.env PDI_CHANNELS_URL "https://$channels"
   env_fill env/pdi.env PDI_CI_FOR_SDLC_URL "https://$definition"
+  env_fill env/pdi.env PDI_CONSOLE_URL "https://$decide"
   env_fill env/definition.env PDI_EVENTS_URL "https://$pdi"
   env_fill env/channels.env DI_DEFINITION_URL "https://$definition"
   env_fill env/identity.env REDIRECT_DI_RELEASE "https://$shipscope/*"
   env_fill env/identity.env REDIRECT_DI_DEFINITION "https://$definition/*"
   env_fill env/identity.env REDIRECT_DI_RELEASE_CONTROL "https://$control/*"
   env_fill env/identity.env REDIRECT_DI_ADMIN "https://$id/*"
+  env_fill env/identity.env REDIRECT_DI_DECISION "https://$decide/callback"
   # Admin Console "Applications" (AC2): each app's address, for its "Open settings" link.
   env_fill env/identity.env APP_URL_DI_RELEASE "https://$shipscope"
   env_fill env/identity.env APP_URL_DI_RELEASE_CONTROL "https://$control"
   env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
-  # No settings page, but the console asks them about their connections (Connections).
-  env_fill env/identity.env APP_URL_DI_DECISION "https://$pdi"
+  # DI Decision's address is its console (DA4); the Admin Console asks it about its connections (Connections).
+  env_fill env/identity.env APP_URL_DI_DECISION "https://$decide"
   env_fill env/identity.env APP_URL_DI_CHANNELS "https://$channels"
 fi
 
 echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"
 echo "To fill in by hand:"
-for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env CHANNELS_DOMAIN" \
+for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env DECIDE_DOMAIN" ".env CHANNELS_DOMAIN" \
   ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
   "env/shipscope.env GITHUB_APP_CLIENT_ID" ".env SUITE_ORGANIZATION" "env/channels.env SLACK_SIGNING_SECRET" \
   "env/definition.env CI_BOOTSTRAP_EMAIL" "env/definition.env ATLASSIAN_CLIENT_ID"; do

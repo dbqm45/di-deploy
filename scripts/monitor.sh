@@ -41,7 +41,7 @@ trap 'rm -f "$now" "$now.json"' EXIT
 problem() { echo "$*" >> "$now"; }
 
 # --- containers: every long-running service runs and is not unhealthy (migrations and admin commands are one-shot) ---
-SERVICES="caddy db keycloak identity shipscope-web shipscope-worker pdi-receiver pdi-mcp channels definition release-control-api release-control-web"
+SERVICES="caddy db keycloak identity shipscope-web shipscope-worker pdi-receiver pdi-mcp pdi-console channels definition release-control-api release-control-web"
 ps_out="$(docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' 2>&1)" || { problem "docker compose ps failed: $ps_out"; ps_out=''; }
 for svc in $SERVICES; do
   line="$(printf '%s\n' "$ps_out" | awk -v s="$svc" '$1 == s { print; exit }')"
@@ -61,6 +61,7 @@ id="$(env_get .env ID_DOMAIN)"
 shipscope="$(env_get .env SHIPSCOPE_DOMAIN)"
 pdi="$(env_get .env PDI_DOMAIN)"
 mcp="$(env_get .env MCP_DOMAIN)"
+decide="$(env_get .env DECIDE_DOMAIN)"
 channels="$(env_get .env CHANNELS_DOMAIN)"
 definition="$(env_get .env DEFINITION_DOMAIN)"
 control="$(env_get .env RELEASE_CONTROL_DOMAIN)"
@@ -70,13 +71,14 @@ http 200 "https://$shipscope/health" "DI Release"
 http 200 "https://$shipscope/health/worker" "DI Release worker"
 http 405 "https://$pdi/" "DI Decision receiver"
 http 200 "https://$mcp/.well-known/oauth-protected-resource/mcp" "DI Decision MCP"
+http 302 "https://$decide/" "DI Decision console"
 http 200 "https://$channels/health" "DI Channels"
 http 200 "https://$definition/api/health" "DI Definition"
 http 200 "https://$control/api/health" "DI Release Control"
 
 # --- certificates: Caddy renews them about 30 days ahead, so one this close means renewal is failing ---
 if [ "$cert_days" -gt 0 ]; then
-  for host in "$id" "$shipscope" "$pdi" "$mcp" "$channels" "$definition" "$control"; do
+  for host in "$id" "$shipscope" "$pdi" "$mcp" "$decide" "$channels" "$definition" "$control"; do
     cert="$(openssl s_client -connect "$host:443" -servername "$host" < /dev/null 2> /dev/null || true)"
     if [ -z "$cert" ]; then problem "certificate of $host: not read"
     elif ! printf '%s\n' "$cert" | openssl x509 -noout -checkend $((cert_days * 86400)) > /dev/null 2>&1; then
