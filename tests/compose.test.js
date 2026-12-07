@@ -56,6 +56,11 @@ test('pdi: receiver and MCP share the registry volume; MCP listens beyond loopba
     assert.match(service('pdi-mcp'), /PDI_MCP_PUBLIC_URL: https:\/\/\$\{MCP_DOMAIN\}/);
 });
 
+test('channels: its delivery marks live in a volume, so a restart does not send a retried message twice', () => {
+    assert.match(service('channels'), /channels-data:\/data/, 'channels keeps its delivery marks over restarts');
+    assert.match(service('channels'), /DI_CHANNELS_STATE_DIR: \/data/);
+});
+
 test('each app reads only its own env file', () => {
     const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control' };
     for (const [name, app] of Object.entries(own)) {

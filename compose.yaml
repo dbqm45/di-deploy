@@ -188,7 +188,8 @@ services:
       - pdi-registry:/data/registry
     depends_on: [pdi-receiver]
 
-  # --- DI Channels (Slack). One replica: its duplicate marks live in memory. ---
+  # --- DI Channels (Slack). Its "already sent" marks (di-channels 0.1.9+) live in channels-data, so a restart does not
+  # send a message pdi retries twice; not backed up (14 days of marks, nothing to restore). ---
   channels:
     <<: *app
     build: ${SRC:-..}/di-channels
@@ -197,6 +198,9 @@ services:
     environment:
       PORT: "3100"
       SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
+      DI_CHANNELS_STATE_DIR: /data
+    volumes:
+      - channels-data:/data
 
   # --- DI Definition (ci_for_sdlc): one process; its schema migrates at start. Its role never bypasses RLS (the
   # app refuses to start in production otherwise). ---
@@ -272,3 +276,4 @@ volumes:
   caddy:
   pdi-registry:
   definition-data:
+  channels-data:
