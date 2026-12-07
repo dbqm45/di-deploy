@@ -68,7 +68,9 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(identity.APP_URL_DI_RELEASE, 'https://shipscope.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_RELEASE_CONTROL, 'https://control.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_DEFINITION, 'https://definition.acme.dev');
-    assert.strictEqual(identity.APP_URL_DI_DECISION, `https://${read('.env').PDI_DOMAIN}`);
+    assert.strictEqual(identity.REDIRECT_DI_DECISION, 'https://decide.acme.dev/callback');
+    assert.strictEqual(identity.APP_URL_DI_DECISION, `https://${read('.env').DECIDE_DOMAIN}`);
+    assert.strictEqual(read('env/pdi.env').PDI_CONSOLE_URL, 'https://decide.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_CHANNELS, `https://${read('.env').CHANNELS_DOMAIN}`);
     assert.strictEqual(identity.APP_URL_SPRINTDECK, '');
 

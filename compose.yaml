@@ -23,6 +23,7 @@ services:
       SHIPSCOPE_DOMAIN: ${SHIPSCOPE_DOMAIN:?set SHIPSCOPE_DOMAIN in .env}
       PDI_DOMAIN: ${PDI_DOMAIN:?set PDI_DOMAIN in .env}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in .env}
+      DECIDE_DOMAIN: ${DECIDE_DOMAIN:?set DECIDE_DOMAIN in .env}
       CHANNELS_DOMAIN: ${CHANNELS_DOMAIN:?set CHANNELS_DOMAIN in .env}
       DEFINITION_DOMAIN: ${DEFINITION_DOMAIN:?set DEFINITION_DOMAIN in .env}
       RELEASE_CONTROL_DOMAIN: ${RELEASE_CONTROL_DOMAIN:?set RELEASE_CONTROL_DOMAIN in .env}
@@ -40,6 +41,7 @@ services:
           - "${SHIPSCOPE_DOMAIN}"
           - "${PDI_DOMAIN}"
           - "${MCP_DOMAIN}"
+          - "${DECIDE_DOMAIN}"
           - "${CHANNELS_DOMAIN}"
           - "${DEFINITION_DOMAIN}"
           - "${RELEASE_CONTROL_DOMAIN}"
@@ -158,7 +160,8 @@ services:
       shipscope-migrate:
         condition: service_completed_successfully
 
-  # --- DI Decision (pdi): event receiver and the remote MCP server on one registry volume ---
+  # --- DI Decision (pdi): event receiver, the remote MCP server (with the read API) and the console on one registry
+  # volume ---
   pdi-receiver:
     <<: *app
     build: ${SRC:-..}/pdi
@@ -184,6 +187,27 @@ services:
       PDI_MCP_PUBLIC_URL: https://${MCP_DOMAIN}
       PDI_MCP_LISTEN: 0.0.0.0
       PDI_MCP_PORT: "8790"
+      # Suite applications whose service accounts read /api/v1/decisions/changes (role di-decision:decisions-reader):
+      # DI Definition's copy of the decision index (its CI_PDI_URL, written by scripts/suite-secrets.sh).
+      PDI_SERVICE_CLIENTS: di-definition
+    volumes:
+      - pdi-registry:/data/registry
+    depends_on: [pdi-receiver]
+
+  # The console (DA4, pdi docs/plan-da4-konsola-uslugi.md): only with sign-in through the suite, so it stays down
+  # (restarting) until scripts/suite-secrets.sh has written PDI_SUITE_CLIENT_SECRET into env/pdi.env.
+  pdi-console:
+    <<: *app
+    image: ghcr.io/dbqm45/pdi:${PDI_TAG:-latest}
+    env_file: env/pdi.env
+    command: ["pdi-console"]
+    environment:
+      PDI_REGISTRY_PATH: /data/registry
+      PDI_SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
+      PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
+      PDI_CONSOLE_PUBLIC_URL: https://${DECIDE_DOMAIN}
+      PDI_CONSOLE_LISTEN: 0.0.0.0
+      PDI_CONSOLE_PORT: "8788"
     volumes:
       - pdi-registry:/data/registry
     depends_on: [pdi-receiver]

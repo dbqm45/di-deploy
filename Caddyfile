@@ -43,6 +43,13 @@
 	}
 }
 
+# DI Decision: the console (sign-in through the suite only; DA4).
+{$DECIDE_DOMAIN} {
+	handle {
+		reverse_proxy pdi-console:8788
+	}
+}
+
 # DI Channels: Slack's request URLs and the messages from pdi.
 {$CHANNELS_DOMAIN} {
 	handle {
