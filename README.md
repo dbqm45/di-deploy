@@ -2,8 +2,8 @@
 
 Wdrożenie Delivery Intelligence Suite na jednej maszynie z Dockerem: `compose.yaml` z Caddy (TLS, osobna domena dla
 każdej aplikacji), jednym Postgresem (osobna baza i rola dla każdej aplikacji) i aplikacjami z ich własnych obrazów.
-Dostawca maszyny jest otwarty (Hetzner wg DA4a, rozważany AWS): wystarczy maszyna z Dockerem, siedem rekordów DNS
-i porty 80/443.
+Dostawca maszyny: Hetzner Cloud (DA4a, potwierdzone 2026-12-08); działa każda maszyna z Dockerem, ośmioma rekordami
+DNS i portami 80/443. Od zera do suity pod własnym adresem krok po kroku: [`HETZNER.md`](HETZNER.md).
 
 | Aplikacja | Repo | Usługi w compose | Domena (`.env`) |
 |---|---|---|---|
@@ -48,7 +48,8 @@ pieczętowania ShipScope ma tylko jego worker (`env/shipscope-worker.env`).
    (`id.`, `shipscope.`, `pdi.`, `mcp.`, `decide.`, `channels.`, `definition.`, `control.` w swojej domenie) wskazuje na jej adres.
 2. **To repo** na maszynie. Obrazy aplikacji przychodzą z GitHub Container Registry (`ghcr.io/dbqm45/…`), publikowane
    przez workflow każdego produktu po jego testach; `*_TAG` w `.env` mówi, która wersja działa (`latest`,
-   `sha-<commit>` albo `X.Y.Z`; na serwerze przypinaj wersje, np. wg `suite.yaml` w `dbqm45/di-contract`).
+   `sha-<commit>` albo `X.Y.Z`). Wzór `env.example/root.env` przypina wersje z `suite.yaml` w `dbqm45/di-contract`;
+podnoś je razem z nim.
 
    ```sh
    git clone https://github.com/dbqm45/di-deploy && cd di-deploy
