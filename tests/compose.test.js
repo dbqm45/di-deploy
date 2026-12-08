@@ -121,7 +121,7 @@ test('DI Definition and DI Release Control: their own databases, behind Caddy as
     assert.match(service('release-control-api'), /TRUST_PROXY: uniquelocal/);
 });
 
-test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by default) and can also be built', () => {
+test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by default, pinned in the template) and can also be built', () => {
     const apps = ['identity', 'shipscope-migrate', 'pdi-receiver', 'channels', 'definition', 'release-control-migrate', 'release-control-api', 'release-control-web'];
     for (const name of apps) {
         assert.match(service(name), /image: ghcr\.io\/dbqm45\/[a-z0-9_/-]+:\$\{[A-Z_]+_TAG:-latest\}/, name);
@@ -131,5 +131,8 @@ test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by 
         assert.match(service(name), /image: ghcr\.io\/dbqm45\//, `${name} runs the same image as its sibling`);
     }
     const example = fs.readFileSync(path.join(ROOT, 'env.example', 'root.env'), 'utf8');
-    for (const m of compose.matchAll(/\$\{([A-Z_]+_TAG):-latest\}/g)) assert.match(example, new RegExp(`^${m[1]}=latest$`, 'm'), m[1]);
+    // The template pins a version or a full commit, never latest: a server runs what suite.yaml names.
+    for (const m of compose.matchAll(/\$\{([A-Z_]+_TAG):-latest\}/g)) {
+        assert.match(example, new RegExp(`^${m[1]}=(\\d+\\.\\d+\\.\\d+|sha-[0-9a-f]{40})$`, 'm'), m[1]);
+    }
 });
