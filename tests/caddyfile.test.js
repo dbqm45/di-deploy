@@ -22,7 +22,7 @@ function route(site, p) {
 }
 
 test('one site per app, each answering only through handle blocks', () => {
-    assert.deepStrictEqual(Object.keys(sites).sort(), ['CHANNELS_DOMAIN', 'DECIDE_DOMAIN', 'DEFINITION_DOMAIN', 'ID_DOMAIN', 'MCP_DOMAIN', 'PDI_DOMAIN', 'RELEASE_CONTROL_DOMAIN', 'SHIPSCOPE_DOMAIN']);
+    assert.deepStrictEqual(Object.keys(sites).sort(), ['CHANNELS_DOMAIN', 'DECIDE_DOMAIN', 'DEFINITION_DOMAIN', 'ID_DOMAIN', 'MCP_DOMAIN', 'PDI_DOMAIN', 'RELEASE_CONTROL_DOMAIN', 'ROOT_DOMAIN', 'SHIPSCOPE_DOMAIN']);
     for (const [site, body] of Object.entries(sites)) {
         assert.doesNotMatch(body, /^\t(respond|reverse_proxy)\b/m, `${site}: no directive outside a handle`);
         assert.strictEqual([...body.matchAll(/^\thandle \{/gm)].length, 1, `${site}: one catch-all`);
@@ -43,6 +43,13 @@ test('each app site goes to its service and port from compose.yaml', () => {
         assert.strictEqual(route(site, '/'), `reverse_proxy ${upstream}`, site);
         assert.match(compose, new RegExp(`^ {2}${upstream.split(':')[0]}:`, 'm'), `${upstream} is a compose service`);
     }
+});
+
+test('the suite\'s own address only redirects to the sign-in, temporarily, and is optional in compose', () => {
+    for (const p of ['/', '/pricing', '/admin']) assert.strictEqual(route('ROOT_DOMAIN', p), 'redir https://{$ID_DOMAIN}/admin 302', p);
+    assert.doesNotMatch(sites.ROOT_DOMAIN, /reverse_proxy/);
+    const compose = fs.readFileSync(path.join(__dirname, '..', 'compose.yaml'), 'utf8');
+    assert.match(compose, /ROOT_DOMAIN: \$\{ROOT_DOMAIN:-localhost\}/);
 });
 
 test('local certificates only through CADDY_GLOBAL_OPTIONS (empty on a server)', () => {

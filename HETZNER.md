@@ -62,6 +62,9 @@ U dostawcy DNS dodaj osiem rekordów **A** wskazujących na `<IP>`:
 
 Zamiast ośmiu rekordów może być jeden `*.suite` (wildcard); Caddy i tak pobiera certyfikat dla każdej nazwy osobno.
 
+Opcjonalnie dziewiąty rekord A na sam adres suity (np. `suite.twojadomena.pl`, a dla całej domeny `@`) z
+`ROOT_DOMAIN` w `.env` (krok 6): kto tam wejdzie, trafia na logowanie suity i do Admin Console.
+
 Sprawdzenie (na swoim komputerze, po kilku minutach): każde z poleceń wypisuje `<IP>`.
 
 ```sh
@@ -92,8 +95,8 @@ scripts/init.sh
 
 `init.sh` tworzy `.env` i `env/`, losuje hasła i klucze, a na końcu wypisuje, co trzeba uzupełnić ręcznie. Teraz:
 
-1. W `.env` (`nano .env`) ustaw osiem domen (`ID_DOMAIN=id.suite.twojadomena.pl` itd.) i
-   `SUITE_ORGANIZATION=moja-firma`. Wersje aplikacji (`*_TAG`) są już przypięte do bieżącego wydania suity.
+1. W `.env` (`nano .env`) ustaw osiem domen (`ID_DOMAIN=id.suite.twojadomena.pl` itd.), opcjonalnie `ROOT_DOMAIN`
+   (adres samej suity, przekierowany na logowanie) i `SUITE_ORGANIZATION=moja-firma`. Wersje aplikacji (`*_TAG`) są już przypięte do bieżącego wydania suity.
 2. Uruchom `scripts/init.sh` jeszcze raz: wpisze adresy między aplikacjami i adresy powrotu logowania. Nigdy nie
    nadpisuje wartości, które już są.
 

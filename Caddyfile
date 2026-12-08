@@ -22,6 +22,15 @@
 	}
 }
 
+# The suite's own address (ROOT_DOMAIN, e.g. the bare domain): sends everyone to the suite sign-in and the Admin
+# Console, until the suite has a landing page of its own. A temporary redirect (302), so browsers do not keep it.
+# Without ROOT_DOMAIN compose sets localhost, which needs no public certificate.
+{$ROOT_DOMAIN} {
+	handle {
+		redir https://{$ID_DOMAIN}/admin 302
+	}
+}
+
 # DI Release (ShipScope): dashboard, settings, API, webhooks.
 {$SHIPSCOPE_DOMAIN} {
 	handle {

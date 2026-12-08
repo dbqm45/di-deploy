@@ -46,6 +46,14 @@ check 200 "$control/" "DI Release Control dashboard"
 check 200 "$control/api/health" "DI Release Control API"
 check 401 "$control/api/me" "DI Release Control needs a login"
 
+# The suite's own address, when set: a temporary redirect to the sign-in and the Admin Console.
+root="$(env_get .env ROOT_DOMAIN)"
+if [ -n "$root" ]; then
+  loc="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 ${SMOKE_CACERT:+--cacert "$SMOKE_CACERT"} "https://$root/" || true)"
+  if [ "$loc" = "302 $id/admin" ]; then echo "ok   https://$root/ sends everyone to $id/admin  (suite address)"
+  else echo "FAIL https://$root/ answers '$loc' (want 302 $id/admin)  (suite address)"; failed=1; fi
+fi
+
 # Roles are held per organization: an app that does not ask for organization:* sees no role at all.
 signin "$id/admin/login" "Admin Console"
 signin "https://$(env_get .env SHIPSCOPE_DOMAIN)/auth/suite/login" "DI Release"
