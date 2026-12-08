@@ -41,6 +41,8 @@ shared x env/identity.env CONNECTIONS_SECRET_DI_RELEASE env/shipscope.env SUITE_
 shared x env/identity.env CONNECTIONS_SECRET_DI_DEFINITION env/definition.env CI_SUITE_CONNECTIONS_SECRET
 shared x env/identity.env CONNECTIONS_SECRET_DI_DECISION env/pdi.env PDI_SUITE_CONNECTIONS_SECRET
 shared x env/identity.env CONNECTIONS_SECRET_DI_CHANNELS env/channels.env SUITE_CONNECTIONS_SECRET
+# The Admin Console reads and changes DI Decision's operating model (AC3): its own pair, not the connections one.
+shared x env/identity.env OPERATING_MODEL_SECRET_DI_DECISION env/pdi.env PDI_SUITE_ADMIN_SECRET
 # pdi signs what DI Channels and DI Definition check, and checks what DI Definition sends: one secret per pair.
 shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
 shared x env/pdi.env PDI_CI_FOR_SDLC_SIGNING_SECRET env/definition.env PDI_SIGNING_SECRET

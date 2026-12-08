@@ -40,6 +40,9 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.notStrictEqual(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, identityEnv.CONNECTIONS_SECRET_DI_DEFINITION, 'one secret per pair');
     assert.strictEqual(read('env/pdi.env').PDI_SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_DECISION);
     assert.strictEqual(read('env/channels.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_CHANNELS);
+    assert.match(pdi.PDI_SUITE_ADMIN_SECRET, /^[0-9a-f]{64}$/, 'the operating model pair (AC3)');
+    assert.strictEqual(identityEnv.OPERATING_MODEL_SECRET_DI_DECISION, pdi.PDI_SUITE_ADMIN_SECRET);
+    assert.notStrictEqual(pdi.PDI_SUITE_ADMIN_SECRET, pdi.PDI_SUITE_CONNECTIONS_SECRET, 'never the connections secret');
     assert.strictEqual(new Set(['RELEASE', 'DEFINITION', 'DECISION', 'CHANNELS'].map((a) => identityEnv[`CONNECTIONS_SECRET_DI_${a}`])).size, 4, 'one secret per pair');
     assert.match(pdi.PDI_DI_QUALITY_SIGNING_SECRET, /^[0-9a-f]{64}$/, 'the DI Quality sender secret, generated here');
     assert.match(out, /PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality/);
