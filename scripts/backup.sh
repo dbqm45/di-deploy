@@ -4,10 +4,22 @@
 # the pdi decision registry volume as a tar, into backups/<date>/. Keeps BACKUP_KEEP_DAYS (14) days; with
 # BACKUP_REMOTE (an rsync target) copies the folder off the machine. Dumps hold client secrets and keys: the folder is
 # 0700 and the remote must be private. Check a backup with scripts/restore-check.sh.
+# Settings come from the environment, else from .env (as in monitor.sh): BACKUP_DIR (backups), BACKUP_KEEP_DAYS (14),
+# BACKUP_REMOTE (none).
 set -eu
 cd "$(dirname "$0")/.."
+. scripts/lib.sh
 
-dir="${BACKUP_DIR:-backups}"
+# setting NAME DEFAULT — from the environment, else .env, else DEFAULT.
+setting() {
+  eval "v=\${$1:-}"
+  [ -n "$v" ] || v="$(env_get .env "$1")"
+  printf '%s' "${v:-$2}"
+}
+
+dir="$(setting BACKUP_DIR backups)"
+keep_days="$(setting BACKUP_KEEP_DAYS 14)"
+remote="$(setting BACKUP_REMOTE '')"
 out="$dir/$(date -u +%Y-%m-%dT%H%MZ)"
 umask 077
 mkdir -p "$out"
@@ -20,8 +32,8 @@ done
 docker compose exec -T pdi-receiver tar -C /data/registry -cf - . > "$out/pdi-registry.tar"
 echo "backup: $out ($(du -sh "$out" | cut -f1))"
 
-find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime +"${BACKUP_KEEP_DAYS:-14}" -exec rm -rf {} +
-if [ -n "${BACKUP_REMOTE:-}" ]; then
-  rsync -a --delete "$dir/" "$BACKUP_REMOTE/"
-  echo "backup: copied to $BACKUP_REMOTE"
+find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -exec rm -rf {} +
+if [ -n "$remote" ]; then
+  rsync -a --delete "$dir/" "$remote/"
+  echo "backup: copied to $remote"
 fi

@@ -162,36 +162,182 @@ Od tego kroku suita działa pod Twoim adresem.
 Każde osobno, w dowolnej kolejności; po każdym `docker compose up -d` i `scripts/smoke.sh`. Bez dwóch pierwszych
 DI Release i DI Channels nie startują.
 
-- **DI Release ↔ GitHub i Jira:** GitHub App (wymagana do startu: `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`)
-  i aplikacja Atlassian (opcjonalna), wartości w `env/shipscope.env` (klucz prywatny w jednej linii, nowe linie jako
-  `\n`). Opis pól: `dbqm45/evdt-service-shipscope`, `server/SETUP.pl.md`.
+- **DI Release ↔ GitHub i Jira:** GitHub App (wymagana do startu, niżej) i aplikacja Atlassian (opcjonalna), wartości w
+  `env/shipscope.env`. Opis pól: `dbqm45/evdt-service-shipscope`, `server/SETUP.pl.md`.
 - **DI Definition ↔ Confluence i Jira:** aplikacja Atlassian, pierwszy właściciel (`CI_BOOTSTRAP_EMAIL`) i poczta w
   `env/definition.env`.
-- **DI Channels ↔ Slack (wymagany do startu: `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`):** aplikacja Slack wg `dbqm45/di-channels` `slack-setup.md` z adresami
-  `https://channels.suite.twojadomena.pl/…`; token i sekret podpisu w `env/channels.env`. Propozycje i podsumowania
-  potrzebują `ANTHROPIC_API_KEY` tamże.
+- **DI Channels ↔ Slack:** aplikacja Slack (wymagana do startu, niżej). Propozycje i podsumowania potrzebują
+  `ANTHROPIC_API_KEY` w `env/channels.env` (opcjonalnie).
 - **DI Decision ↔ tf:** sekret nadawcy tf z `env/pdi.env` wpisujesz w ustawieniach fabryki; konsola decyzji jest pod
   `https://decide.suite.twojadomena.pl`.
 
 Sprawdzenie: strona Connections w Admin Console pokazuje każde połączenie jako połączone.
 
+Wartości sekretne wpisuj na serwerze poleceniem `read -rsp` (nie widać ich przy wklejaniu i nie trafiają do historii
+powłoki), nigdy w czacie ani w zgłoszeniu.
+
+### GitHub App (DI Release)
+
+1. github.com → awatar → **Settings → Developer settings → GitHub Apps → New GitHub App**:
+   - **Homepage URL** `https://shipscope.suite.twojadomena.pl`;
+   - **Callback URL** (adres powrotu OAuth, „redirect URI”) `https://shipscope.suite.twojadomena.pl/auth/github/callback`;
+   - **Request user authorization (OAuth) during installation** odznaczone;
+   - **Setup URL** `https://shipscope.suite.twojadomena.pl/github/setup`, **Redirect on update** zaznaczone;
+   - **Webhook** aktywny, URL `https://shipscope.suite.twojadomena.pl/webhooks/github`, sekret z polecenia niżej;
+   - **Repository permissions**, wszystkie Read-only: Deployments, Contents, Actions (opcjonalnie), Metadata;
+   - **Subscribe to events:** Deployment status; instalacja **Only on this account**.
+
+   Sekret webhooka (na serwerze; wypisuje go raz, do wklejenia w GitHubie):
+
+   ```sh
+   s=$(openssl rand -hex 32); sed -i "s|^GITHUB_APP_WEBHOOK_SECRET=.*|GITHUB_APP_WEBHOOK_SECRET=$s|" env/shipscope.env; echo "$s"; unset s
+   ```
+
+2. Na stronie aplikacji: **App ID** i **Client ID** w zakładce **General**; **Client secret** (Generate a new client
+   secret, widoczny raz) i **Private key** (pobiera plik `.pem`) w zakładce **Credentials** (w starszym układzie
+   GitHuba oba są w General). Slug to końcówka adresu `github.com/apps/<slug>`.
+3. Plik `.pem` na serwer, **z terminala na swoim komputerze** (nie z sesji SSH na serwerze); macOS ukrywa rozszerzenie
+   `.pem` w Finderze, a `find ~ -name '*private-key*'` znajdzie plik:
+
+   ```sh
+   scp <ścieżka>/<slug>.<data>.private-key.pem root@<IP>:/root/github-app.pem
+   ```
+
+4. Na serwerze, w `/opt/di-deploy`: klucz w jednej linii (nowe linie jako `\n`), potem pozostałe wartości:
+
+   ```sh
+   python3 - <<'EOF'
+   import pathlib, re
+   key = pathlib.Path('/root/github-app.pem').read_text().strip().replace('\n', '\\n')
+   p = pathlib.Path('env/shipscope.env')
+   p.write_text(re.sub(r'(?m)^GITHUB_APP_PRIVATE_KEY=.*$', lambda m: 'GITHUB_APP_PRIVATE_KEY=' + key, p.read_text()))
+   EOF
+   rm /root/github-app.pem
+   read -rp 'App ID: ' a; read -rp 'Slug: ' g; read -rp 'Client ID: ' c; read -rsp 'Client secret: ' s; echo
+   sed -i -e "s|^GITHUB_APP_ID=.*|GITHUB_APP_ID=$a|" -e "s|^GITHUB_APP_SLUG=.*|GITHUB_APP_SLUG=$g|" \
+     -e "s|^GITHUB_APP_CLIENT_ID=.*|GITHUB_APP_CLIENT_ID=$c|" -e "s|^GITHUB_APP_CLIENT_SECRET=.*|GITHUB_APP_CLIENT_SECRET=$s|" env/shipscope.env
+   unset a g c s
+   docker compose up -d shipscope-web shipscope-worker
+   ```
+
+5. W DI Release (`https://shipscope.suite.twojadomena.pl`, logowanie przez suitę): pierwsza przestrzeń, w **Settings →
+   General** organizacja suity (`moja-firma`), w **Settings → GitHub** instalacja aplikacji na wybranych
+   repozytoriach i **Track repository**. Rola `di-release:admin` w suicie (`role grant`) daje dostęp kolejnym osobom.
+
+Sprawdzenie: każda z sześciu zmiennych ma wartość, a `smoke.sh` przechodzi dla DI Release (zaraz po starcie może
+jeszcze zgłosić 502; powtórz po kilku sekundach):
+
+```sh
+for k in GITHUB_APP_ID GITHUB_APP_SLUG GITHUB_APP_CLIENT_ID GITHUB_APP_CLIENT_SECRET GITHUB_APP_PRIVATE_KEY GITHUB_APP_WEBHOOK_SECRET; do printf '%s ' $k; grep -c "^$k=.\+" env/shipscope.env; done
+```
+
+DI Release pokazuje wdrożenia z GitHub Deployments (workflow z `environment:`). Usługi wdrażane tylko przez to repo
+takich wpisów nie zostawiają, więc ich macierz zostaje pusta.
+
+### Aplikacja Slack (DI Channels)
+
+1. Przestrzeń Slacka (slack.com/get-started; plan Free wystarcza). Konto zakładaj na ten sam e-mail, którym logujesz
+   się do suity: DI Channels łączy osobę ze Slacka z osobą w suicie po adresie e-mail.
+2. Manifest z adresami suity (na serwerze, w `/opt/di-deploy`; wersja obrazu z `.env`):
+
+   ```sh
+   curl -fsSL "https://raw.githubusercontent.com/dbqm45/di-channels/v$(sed -n 's/^DI_CHANNELS_TAG=//p' .env)/slack/manifest.yaml" \
+     | sed "s/PUBLIC_URL/$(sed -n 's/^CHANNELS_DOMAIN=//p' .env)/g"
+   ```
+
+3. api.slack.com/apps → **Create New App → From a manifest** → przestrzeń → zakładka **YAML**, wklej wynik. Ostrzeżenie
+   o niezweryfikowanym adresie zdarzeń jest teraz oczekiwane. Potem **Install to Workspace → Allow**.
+4. **Basic Information → App Credentials → Signing Secret** i **OAuth & Permissions → Bot User OAuth Token**
+   (`xoxb-…`; App-Level Token `xapp-…` nie jest potrzebny). Na serwerze:
+
+   ```sh
+   read -rsp 'Signing Secret: ' a; echo; read -rsp 'Bot token (xoxb-…): ' b; echo
+   sed -i -e "s|^SLACK_SIGNING_SECRET=.*|SLACK_SIGNING_SECRET=$a|" -e "s|^SLACK_BOT_TOKEN=.*|SLACK_BOT_TOKEN=$b|" env/channels.env; unset a b
+   docker compose up -d channels
+   ```
+
+5. W aplikacji Slack **Event Subscriptions** → przy Request URL **Retry** → **Verified** → **Save Changes**.
+
+Sprawdzenie: `smoke.sh` przechodzi dla DI Channels, a `/di-question` podpowiada się w Slacku.
+
 ## 11. Po starcie
 
-1. **Stały administrator Keycloak** zamiast tymczasowego, przez tunel SSH (README, „Pierwsze wdrożenie”, krok 5).
-2. **Kopie zapasowe** codziennie z crona (`crontab -e`) i pierwsza próba odtworzenia:
+1. **Stały administrator Keycloak** zamiast tymczasowego `admin` z pierwszego startu. Bez konsoli i tunelu: `kcadm` w
+   kontenerze tworzy konto `suite-admin` z losowym hasłem, które trafia tylko do `.env` (z niego korzysta też
+   `identity-admin`):
 
    ```sh
-   15 3 * * * cd /opt/di-deploy && scripts/backup.sh >> backups/backup.log 2>&1
+   p=$(openssl rand -base64 24 | tr -d '/+=')
+   docker compose exec -T -e NEWPASS="$p" keycloak sh -c '
+   k=/opt/keycloak/bin/kcadm.sh; c="--config /tmp/kc.cfg"
+   $k config credentials $c --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" &&
+   $k create users $c -r master -s username=suite-admin -s enabled=true &&
+   $k set-password $c -r master --username suite-admin --new-password "$NEWPASS" &&
+   $k add-roles $c -r master --uusername suite-admin --rolename admin &&
+   rm -f /tmp/kc.cfg && echo created'
+   sed -i -e "s|^KEYCLOAK_ADMIN_USERNAME=.*|KEYCLOAK_ADMIN_USERNAME=suite-admin|" -e "s|^KEYCLOAK_ADMIN_PASSWORD=.*|KEYCLOAK_ADMIN_PASSWORD=$p|" .env; unset p
+   docker compose --profile admin run --rm identity-admin role grant di-admin:admin <twój e-mail> --org moja-firma
    ```
 
-   Poza maszynę: Hetzner Storage Box, adres w `BACKUP_REMOTE` w `.env`. Potem `scripts/restore-check.sh`, i dalej
-   raz na kwartał.
-3. **Monitorowanie:** webhook Slacka na alarmy (`ALERT_WEBHOOK_URL`) i „dead man's switch”, np. healthchecks.io
-   (`MONITOR_PING_URL`), w `.env`; w cronie:
+   Gdy `role grant` przeszedł (nowe konto działa), usuń tymczasowe i uruchom Keycloak z nowymi danymi:
 
    ```sh
-   */5 * * * * cd /opt/di-deploy && mkdir -p monitor && scripts/monitor.sh >> monitor/monitor.log 2>&1
+   p=$(sed -n 's/^KEYCLOAK_ADMIN_PASSWORD=//p' .env)
+   docker compose exec -T -e NEWPASS="$p" keycloak sh -c '
+   k=/opt/keycloak/bin/kcadm.sh; c="--config /tmp/kc.cfg"
+   $k config credentials $c --server http://localhost:8080 --realm master --user suite-admin --password "$NEWPASS" &&
+   id=$($k get users $c -r master -q username=admin -q exact=true --fields id --format csv --noquotes) &&
+   [ -n "$id" ] && $k delete users/$id $c -r master && echo "deleted admin ($id)"
+   rm -f /tmp/kc.cfg'; unset p
+   docker compose up -d keycloak
    ```
+
+   Logowanie do suity wraca po ok. pół minuty (`docker compose logs keycloak | grep -i 'started in'`, potem
+   `smoke.sh`). Konsola Keycloak dalej tylko przez tunel SSH (README, „Pierwsze wdrożenie”, krok 5).
+2. **Kopie zapasowe:** codziennie na maszynie i na Hetzner Storage Box.
+   1. Konsola Hetznera → **Storage Boxes → Create** (najmniejszy, BX11; najlepiej inna lokalizacja niż serwer), z
+      hasłem. W ustawieniach boxa włącz **SSH support** (i **External reachability**, jeśli jest): bez nich SSH
+      odpowiada `Permission denied ()` z pustymi nawiasami i nie przyjmuje nawet poprawnego hasła. Username ma postać
+      `u123456`, adres `u123456.your-storagebox.de`.
+   2. Na serwerze: klucz bez hasła tylko do kopii (cron musi go używać sam), wpis w `~/.ssh/config` (box słucha na
+      porcie 23) i klucz na boxie (pyta raz o hasło boxa):
+
+      ```sh
+      ssh-keygen -t ed25519 -f /root/.ssh/storagebox -N '' -C di-backup
+      cat >> /root/.ssh/config <<'EOF'
+      Host storagebox
+        HostName u123456.your-storagebox.de
+        User u123456
+        Port 23
+        IdentityFile /root/.ssh/storagebox
+      EOF
+      ssh-copy-id -p 23 -s -i /root/.ssh/storagebox.pub u123456@u123456.your-storagebox.de
+      ssh storagebox ls                                   # bez pytania o hasło
+      ```
+
+   3. Adres kopii w `.env`, pierwsza kopia, próba odtworzenia i cron:
+
+      ```sh
+      grep -q '^BACKUP_REMOTE=' .env || echo 'BACKUP_REMOTE=' >> .env
+      sed -i 's|^BACKUP_REMOTE=.*|BACKUP_REMOTE=storagebox:di-suite|' .env
+      scripts/backup.sh && scripts/restore-check.sh
+      (crontab -l 2>/dev/null; echo '15 3 * * * cd /opt/di-deploy && scripts/backup.sh >> backups/backup.log 2>&1') | crontab -
+      ```
+
+   Sprawdzenie: `backup.sh` kończy się `backup: copied to storagebox:di-suite`, `restore-check.sh` wypisuje `ok`.
+   Próbę odtworzenia powtarzaj raz na kwartał.
+3. **Monitorowanie:** alarmy na prywatny kanał Slacka (np. `#alerts`: aplikacja Slack → **Incoming Webhooks** → On →
+   **Add New Webhook to Workspace**; kanał musi już istnieć, inaczej nie ma go na liście) i „dead man's switch” na
+   healthchecks.io (check z okresem 5 minut i zapasem 15 minut, tryb Simple). Oba adresy są sekretami:
+
+   ```sh
+   read -rsp 'Slack webhook URL: ' a; echo; read -rsp 'healthchecks ping URL: ' b; echo
+   sed -i -e "s|^ALERT_WEBHOOK_URL=.*|ALERT_WEBHOOK_URL=$a|" -e "s|^MONITOR_PING_URL=.*|MONITOR_PING_URL=$b|" .env; unset a b
+   mkdir -p monitor && scripts/monitor.sh
+   (crontab -l; echo '*/5 * * * * cd /opt/di-deploy && mkdir -p monitor && scripts/monitor.sh >> monitor/monitor.log 2>&1') | crontab -
+   ```
+
+   Sprawdzenie: `monitor: all ok`, a check w healthchecks.io jest zielony.
 
 4. **Agent przez MCP** (opcjonalnie): `scripts/agent-check.mjs` na swoim komputerze (README, „Sprawdzenie całości”).
 
