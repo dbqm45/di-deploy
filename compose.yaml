@@ -27,6 +27,8 @@ services:
       CHANNELS_DOMAIN: ${CHANNELS_DOMAIN:?set CHANNELS_DOMAIN in .env}
       DEFINITION_DOMAIN: ${DEFINITION_DOMAIN:?set DEFINITION_DOMAIN in .env}
       RELEASE_CONTROL_DOMAIN: ${RELEASE_CONTROL_DOMAIN:?set RELEASE_CONTROL_DOMAIN in .env}
+      # Optional: the suite's own address, redirected to the sign-in (Caddyfile).
+      ROOT_DOMAIN: ${ROOT_DOMAIN:-localhost}
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
