@@ -85,7 +85,8 @@ podnoś je razem z nim.
    ssh -L 8080:$ip:8080 <maszyna>      # na swoim komputerze; konsola: http://localhost:8080/admin/
    ```
 
-   Tam stały administrator w realmie `master` zamiast tymczasowego; nowe hasło w `.env`.
+   Tam stały administrator w realmie `master` zamiast tymczasowego; nowe hasło w `.env`. Bez tunelu: `kcadm` w
+   kontenerze (HETZNER.md, krok 11).
 6. **Organizacja i ludzie:** `docker compose --profile admin run --rm identity-admin org create …` i dalej wg
    README `dbqm45/di-identity` („Polecenia”). Klucz publiczny agenta kładzie się w `agent-keys/`.
 7. **Kopie zapasowe** z crona i pierwsza próba odtworzenia:
@@ -94,7 +95,7 @@ podnoś je razem z nim.
    15 3 * * * cd /opt/di-deploy && scripts/backup.sh >> backups/backup.log 2>&1
    ```
 
-   `BACKUP_REMOTE` (np. Hetzner Storage Box albo S3 przez rsync) kopiuje je poza maszynę. Po pierwszej kopii i co
+   `BACKUP_REMOTE` w `.env` (cel rsync, np. Hetzner Storage Box, HETZNER.md krok 11) kopiuje je poza maszynę. Po pierwszej kopii i co
    kwartał: `scripts/restore-check.sh`.
 8. **Monitorowanie** (niżej): `ALERT_WEBHOOK_URL` i `MONITOR_PING_URL` w `.env`, `scripts/monitor.sh` w cronie.
 
