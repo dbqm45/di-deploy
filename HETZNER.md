@@ -1,7 +1,8 @@
 # Suita na Hetzner Cloud krok po kroku
 
 Od zera do działającej suity pod własnym adresem. Kroki 1–9 dają suitę z logowaniem przez Google; GitHub, Atlassian,
-Slack i AI dochodzą w kroku 10, kopie i monitoring w kroku 11. Każdy krok kończy się sprawdzeniem: nie idź dalej, dopóki
+Slack i AI dochodzą w kroku 10, kopie i monitoring w kroku 11. DI Release i DI Channels startują dopiero z kluczami z
+kroku 10 (GitHub App, aplikacja Slack); do tego czasu restartują się, a `smoke.sh` zgłasza je jako błędy. Każdy krok kończy się sprawdzeniem: nie idź dalej, dopóki
 nie przejdzie.
 
 W przykładach domena suity to `suite.twojadomena.pl`, a organizacja ma alias `moja-firma`. Wstaw swoje.
@@ -10,6 +11,10 @@ W przykładach domena suity to `suite.twojadomena.pl`, a organizacja ma alias `m
 
 Potrzebna jest domena, w której możesz dodawać rekordy DNS (u rejestratora albo w darmowym Hetzner DNS). Wystarczy
 poddomena domeny, którą już masz: aplikacje będą pod `id.suite.twojadomena.pl`, `shipscope.suite.twojadomena.pl` itd.
+
+Nazwy adresów są dowolne: każdą bierze się z jednej zmiennej w `.env` (`ID_DOMAIN`, `SHIPSCOPE_DOMAIN`, …), więc mogą
+to być np. nazwy produktów (`identity.`, `release.`, `decision.`). Wybierz je przed krokiem 7: trafiają do klienta
+Google, a później do aplikacji Slack i GitHub App, więc zmiana oznacza poprawki w kilku miejscach.
 
 ## 2. Konto i klucz SSH
 
@@ -69,10 +74,14 @@ for h in id shipscope pdi mcp decide channels definition control; do dig +short 
 ssh root@<IP>
 apt-get update && apt-get -y upgrade
 apt-get install -y ca-certificates curl git unattended-upgrades
+fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile \
+  && echo '/swapfile none swap sw 0 0' >> /etc/fstab                     # zapas pamięci przy starcie Keycloak i Node
 curl -fsSL https://get.docker.com -o get-docker.sh && sh get-docker.sh   # oficjalny skrypt Dockera
 ```
 
-Sprawdzenie: `docker compose version` wypisuje wersję Compose v2.
+Nie instaluj `docker.io` z Ubuntu, które podpowiada system: nie ma `docker compose` w wersji 2.
+
+Sprawdzenie: `docker compose version` wypisuje wersję Compose (v2 lub nowszą), a `free -h` swap 4 GB.
 
 ## 6. To repo i sekrety
 
@@ -105,6 +114,7 @@ cd /opt/di-deploy
 docker compose pull
 scripts/init.sh                                          # klucze pieczętowania ShipScope z jego obrazu
 docker compose up -d db caddy keycloak identity          # najpierw tożsamość
+docker compose logs keycloak | grep -i 'started in'      # poczekaj, aż Keycloak wstanie (ok. minuty)
 docker compose --profile admin run --rm identity-admin configure
 scripts/suite-secrets.sh                                 # sekrety klientów do aplikacji
 docker compose up -d                                     # reszta
@@ -115,8 +125,9 @@ Pierwszy start Caddy pobiera osiem certyfikatów Let's Encrypt (do minuty); gdy 
 i powtórz. Certyfikat nie przyjdzie, jeśli rekord DNS nie wskazuje na serwer albo port 80 jest zamknięty
 (`docker compose logs caddy`).
 
-Sprawdzenie: `smoke.sh` bez błędów, a `docker compose ps` pokazuje wszystkie usługi jako `running`/`healthy`.
-Pod `https://shipscope.suite.twojadomena.pl` jest strona DI Release.
+Sprawdzenie: `smoke.sh` bez błędów poza DI Release i DI Channels (bez kluczy z kroku 10: `docker compose logs
+shipscope-web channels` mówi `GITHUB_APP_CLIENT_ID is not set` i `SLACK_SIGNING_SECRET is not set`). Do kroku 10
+można je zatrzymać: `docker compose stop shipscope-web shipscope-worker channels`.
 
 ## 9. Organizacja i pierwszy administrator
 
@@ -137,7 +148,8 @@ domeny trafiają do organizacji same. Konto `@gmail.com` nie ma domeny firmy, wi
    scripts/suite-check.sh moja-firma
    ```
 
-3. Wyloguj się i zaloguj ponownie w `https://id.suite.twojadomena.pl/admin`.
+3. Zaloguj się ponownie w `https://id.suite.twojadomena.pl/admin`, najlepiej w oknie prywatnym przeglądarki: stara
+   sesja konsoli niesie token sprzed dodania do organizacji i pokazuje „Your suite account is in no organization”.
 
 Sprawdzenie: Admin Console pokazuje organizację „Moja firma”; strona Applications ma adresy wszystkich aplikacji.
 Role w pozostałych aplikacjach nadajesz od teraz w konsoli (People) albo `role grant`, np.
@@ -147,13 +159,15 @@ Od tego kroku suita działa pod Twoim adresem.
 
 ## 10. Połączenia z narzędziami
 
-Każde osobno, w dowolnej kolejności; po każdym `docker compose up -d` i `scripts/smoke.sh`.
+Każde osobno, w dowolnej kolejności; po każdym `docker compose up -d` i `scripts/smoke.sh`. Bez dwóch pierwszych
+DI Release i DI Channels nie startują.
 
-- **DI Release ↔ GitHub i Jira:** GitHub App i aplikacja Atlassian, wartości w `env/shipscope.env` (klucz prywatny
-  w jednej linii, nowe linie jako `\n`). Opis pól: `dbqm45/evdt-service-shipscope`, `server/SETUP.pl.md`.
+- **DI Release ↔ GitHub i Jira:** GitHub App (wymagana do startu: `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`)
+  i aplikacja Atlassian (opcjonalna), wartości w `env/shipscope.env` (klucz prywatny w jednej linii, nowe linie jako
+  `\n`). Opis pól: `dbqm45/evdt-service-shipscope`, `server/SETUP.pl.md`.
 - **DI Definition ↔ Confluence i Jira:** aplikacja Atlassian, pierwszy właściciel (`CI_BOOTSTRAP_EMAIL`) i poczta w
   `env/definition.env`.
-- **DI Channels ↔ Slack:** aplikacja Slack wg `dbqm45/di-channels` `slack-setup.md` z adresami
+- **DI Channels ↔ Slack (wymagany do startu: `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`):** aplikacja Slack wg `dbqm45/di-channels` `slack-setup.md` z adresami
   `https://channels.suite.twojadomena.pl/…`; token i sekret podpisu w `env/channels.env`. Propozycje i podsumowania
   potrzebują `ANTHROPIC_API_KEY` tamże.
 - **DI Decision ↔ tf:** sekret nadawcy tf z `env/pdi.env` wpisujesz w ustawieniach fabryki; konsola decyzji jest pod
