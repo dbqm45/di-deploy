@@ -31,7 +31,8 @@ Google, a później do aplikacji Slack i GitHub App, więc zmiana oznacza popraw
 ## 3. Firewall i serwer
 
 1. **Firewalls → Create Firewall**, reguły przychodzące (Inbound), TCP:
-   - `22` (SSH) — najlepiej tylko z Twojego adresu IP;
+   - `22` (SSH) — z każdego adresu, jeśli wdrażasz z GitHub (runnery GitHub mają zmienne adresy; „Wdrożenie z
+     GitHub”); bez tego wystarczy Twój adres IP. Serwer wpuszcza wtedy tylko kluczem (punkt 4);
    - `80` i `443` — z każdego adresu (Let's Encrypt i użytkownicy).
 2. **Servers → Add Server**:
    - lokalizacja w UE (Falkenstein, Norymberga albo Helsinki);
@@ -42,8 +43,20 @@ Google, a później do aplikacji Slack i GitHub App, więc zmiana oznacza popraw
    - SSH key z kroku 2, firewall z punktu 1;
    - Backups (kopie całej maszyny, ok. +20% ceny) — zalecane jako druga warstwa obok kopii z kroku 11.
 3. Zapisz adres IPv4 serwera (dalej `<IP>`).
+4. **Tylko klucz SSH.** Na serwerze z 2026-12-08 logowanie hasłem było mimo klucza włączone. Plik z przedrostkiem
+   `00-` wygrywa z innymi z `sshd_config.d/` (sshd bierze pierwszą wartość):
 
-Sprawdzenie: `ssh root@<IP>` loguje bez hasła.
+   ```sh
+   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/00-no-password.conf
+   sshd -t && systemctl reload ssh
+   sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'
+   ```
+
+   Oczekiwane: `passwordauthentication no`, `kbdinteractiveauthentication no`, `permitrootlogin without-password`.
+   Nie zamykaj sesji, zanim w drugim oknie `ssh root@<IP> 'echo ok'` nie wypisze `ok`; w razie problemu cofnięcie:
+   `rm /etc/ssh/sshd_config.d/00-no-password.conf && systemctl reload ssh`.
+
+Sprawdzenie: `ssh root@<IP>` loguje bez hasła, a `sshd -T` jak wyżej.
 
 ## 4. Rekordy DNS
 
@@ -372,15 +385,22 @@ Przygotowanie, raz:
    ```sh
    ssh-keygen -t ed25519 -N '' -C github-deploy -f /root/.ssh/github-deploy
    printf 'command="/opt/di-deploy/scripts/deploy.sh",restrict %s\n' "$(cat /root/.ssh/github-deploy.pub)" >> /root/.ssh/authorized_keys
-   cat /root/.ssh/github-deploy
    ```
 
-   Skopiuj cały wypisany klucz prywatny (od `-----BEGIN` do `-----END … KEY-----`) do sekretu w kroku 2, nigdzie
-   indziej. Potem usuń go z serwera: `rm /root/.ssh/github-deploy /root/.ssh/github-deploy.pub`.
-   Linia do `known_hosts` (klucz serwera, żeby GitHub nie łączył się z podstawionym hostem):
+   Klucz prywatny przenieś do sekretu w kroku 2 przez schowek, **na swoim komputerze** (nie na serwerze; na Macu
+   `pbcopy`, na Linuksie `xclip -selection clipboard`, na Windows `clip`), bo zaznaczanie myszką gubi linie i daje
+   „error in libcrypto”. Do schowka trafia cały klucz, z liniami `-----BEGIN` i `-----END`:
 
    ```sh
-   awk -v h=<IP serwera> '{ print h, $1, $2 }' /etc/ssh/ssh_host_ed25519_key.pub
+   ssh root@<IP> 'cat /root/.ssh/github-deploy' | pbcopy
+   ```
+
+   Po zapisaniu sekretu: na serwerze `rm /root/.ssh/github-deploy /root/.ssh/github-deploy.pub`, na Macu wyczyść
+   schowek (`printf '' | pbcopy`). Linia do `known_hosts` (klucz serwera, żeby GitHub nie łączył się z podstawionym
+   hostem; cała linia: IP, `ssh-ed25519` i klucz), też prosto do schowka:
+
+   ```sh
+   ssh root@<IP> "awk -v h=<IP> '{ print h, \$1, \$2 }' /etc/ssh/ssh_host_ed25519_key.pub" | pbcopy
    ```
 
 2. **Środowisko `prod`** w GitHub: repo `di-deploy` → Settings → Environments → New environment `prod`:
@@ -390,7 +410,15 @@ Przygotowanie, raz:
    - *Environment variables*: `DEPLOY_HOST` = IP serwera, `DEPLOY_KNOWN_HOSTS` = linia z `awk`,
      `SUITE_URL` = `https://<ROOT_DOMAIN>` (link przy wdrożeniu).
 
-3. **Próba:** Actions → Deploy → Run workflow (gałąź `main`) → Review deployments → Approve. Na końcu logu
+3. **Próba:** Actions → Deploy → Run workflow (gałąź `main`), potem na stronie przebiegu żółty pasek „Waiting for
+   review” → Review deployments → zaznacz `prod` → Approve and deploy. Na końcu logu kroku „Deploy over SSH”
    `deploy: <sha> ok`. Repo jest publiczne, więc log też: `deploy.sh` wypisuje tylko commit, wersje i wynik `smoke.sh`.
 
-Klucz wymieniasz, usuwając jego linię (`github-deploy`) z `/root/.ssh/authorized_keys` i powtarzając krok 1.
+Gdy krok „Deploy over SSH” się nie uda:
+- `Connection timed out`: zapora Hetznera nie wpuszcza GitHub na port 22 (krok 3, punkt 1);
+- `Load key …: error in libcrypto` i `Permission denied (publickey)`: sekret `DEPLOY_SSH_KEY` nie jest całym kluczem;
+  zrób nowy klucz (niżej) i skopiuj go przez schowek;
+- `Host key verification failed`: `DEPLOY_KNOWN_HOSTS` nie jest linią z `awk` albo serwer ma nowy klucz hosta.
+
+Klucz wymieniasz, usuwając jego linię (`sed -i '/github-deploy$/d' /root/.ssh/authorized_keys`) i powtarzając krok 1
+oraz sekret z kroku 2.
