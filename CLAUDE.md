@@ -10,7 +10,8 @@ not application code: each product keeps its code, image and own deploy files in
 - Each app reads only its own `env/<app>.env`; ShipScope's private sealing key only in `env/shipscope-worker.env`.
   ShipScope's database role never bypasses Row-Level Security.
 - Scripts are POSIX `sh` with `set -eu`, run from the repo root, and never replace a value already set
-  (`scripts/lib.sh`).
+  (`scripts/lib.sh`); the one exception is `scripts/deploy.sh`, which sets `*_TAG` (versions, never secrets) from
+  `env.example/root.env`. Its SSH key runs only that script (forced command); it takes nothing but a sha on `main`.
 - A change that a product's own deploy files also make (its Dockerfile, its env variables) goes to that product's
   repository first; this repo follows it.
 - Before committing: `npm test` (Node 20+, no dependencies); CI also checks `docker compose config` with the

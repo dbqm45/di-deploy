@@ -346,5 +346,51 @@ Sprawdzenie: `smoke.sh` przechodzi dla DI Channels, a `/di-question` podpowiada 
 
 ## Aktualizacja wersji
 
-Nowe wydanie suity (`suite.yaml` w `dbqm45/di-contract`): `git pull`, nowe `*_TAG` w `.env`, potem
+Nowe wydanie suity (`suite.yaml` w `dbqm45/di-contract`): PR w tym repo z nowymi `*_TAG` w `env.example/root.env`,
+merge, potem wdrożenie z GitHub (niżej). Bez workflow to samo ręcznie: `git pull`, te `*_TAG` w `.env`,
 `docker compose pull && docker compose up -d` i `scripts/smoke.sh` (README, „Aktualizacja”).
+
+## Wdrożenie z GitHub
+
+Workflow **Deploy** (`.github/workflows/deploy.yml`) uruchamiasz ręcznie w zakładce Actions, tylko z `main`. Czeka na
+zatwierdzenie w środowisku GitHub `prod`, potem łączy się z serwerem przez SSH i uruchamia `scripts/deploy.sh` z
+commitem, który wdraża:
+1. `git fetch` i przewinięcie do tego commita (lokalny commit na serwerze zatrzymuje wdrożenie);
+2. każde `*_TAG` w `.env` dostaje wartość z `env.example/root.env` tego commita (wypisuje każdą zmianę; sekretów nie
+   dotyka);
+3. `docker compose pull`, `docker compose up -d` i `scripts/smoke.sh`, powtarzany do 3 minut, aż przejdzie.
+
+Zadanie zostawia wpis GitHub Deployments ze środowiskiem `prod`. Gdy DI Release śledzi to repo (Settings → GitHub →
+Track repository → `di-deploy`), pokazuje wdrożenia suity w swojej macierzy. Wydanie, które dodaje aplikację, nadal
+wymaga najpierw `scripts/init.sh` ręcznie (README, „Aktualizacja”).
+
+Przygotowanie, raz:
+
+1. **Klucz tylko do wdrożeń** na serwerze. W `authorized_keys` dostaje wymuszone polecenie, więc nie otworzy powłoki
+   i nie uruchomi niczego poza `deploy.sh`:
+
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C github-deploy -f /root/.ssh/github-deploy
+   printf 'command="/opt/di-deploy/scripts/deploy.sh",restrict %s\n' "$(cat /root/.ssh/github-deploy.pub)" >> /root/.ssh/authorized_keys
+   cat /root/.ssh/github-deploy
+   ```
+
+   Skopiuj cały wypisany klucz prywatny (od `-----BEGIN` do `-----END … KEY-----`) do sekretu w kroku 2, nigdzie
+   indziej. Potem usuń go z serwera: `rm /root/.ssh/github-deploy /root/.ssh/github-deploy.pub`.
+   Linia do `known_hosts` (klucz serwera, żeby GitHub nie łączył się z podstawionym hostem):
+
+   ```sh
+   awk -v h=<IP serwera> '{ print h, $1, $2 }' /etc/ssh/ssh_host_ed25519_key.pub
+   ```
+
+2. **Środowisko `prod`** w GitHub: repo `di-deploy` → Settings → Environments → New environment `prod`:
+   - *Required reviewers*: Ty (przy jednej osobie wyłącz *Prevent self-review*);
+   - *Deployment branches and tags*: *Selected branches and tags*, reguła `main`;
+   - *Environment secrets*: `DEPLOY_SSH_KEY` = klucz prywatny z kroku 1;
+   - *Environment variables*: `DEPLOY_HOST` = IP serwera, `DEPLOY_KNOWN_HOSTS` = linia z `awk`,
+     `SUITE_URL` = `https://<ROOT_DOMAIN>` (link przy wdrożeniu).
+
+3. **Próba:** Actions → Deploy → Run workflow (gałąź `main`) → Review deployments → Approve. Na końcu logu
+   `deploy: <sha> ok`. Repo jest publiczne, więc log też: `deploy.sh` wypisuje tylko commit, wersje i wynik `smoke.sh`.
+
+Klucz wymieniasz, usuwając jego linię (`github-deploy`) z `/root/.ssh/authorized_keys` i powtarzając krok 1.
