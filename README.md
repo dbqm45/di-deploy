@@ -156,6 +156,7 @@ Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
+Na serwerze z 2026-12-08 robi to workflow Deploy z wersjami z `env.example/root.env` (`HETZNER.md`, „Wdrożenie z GitHub”).
 Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), `scripts/db-init.sh` (jej baza),
 `configure` i `scripts/suite-secrets.sh`, gdy loguje przez suitę, potem `docker compose up -d`.
 

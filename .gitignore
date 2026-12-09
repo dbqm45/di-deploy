@@ -9,3 +9,5 @@ node_modules/
 tests/.tmp-*
 # The rehearsal's local CA (scripts/rehearsal-ca.sh).
 rehearsal/ca/
+# scripts/deploy.sh: one deploy at a time.
+.deploy.lock
