@@ -163,9 +163,11 @@ Nowa aplikacja w tym repo: `git pull`, `scripts/init.sh` (jej pliki i sekrety), 
 `configure` i `scripts/suite-secrets.sh`, gdy loguje przez suitę, potem `docker compose up -d`.
 
 Raz, przy dodaniu konsoli DI Decision (`pdi-console`): rekord DNS `decide.`, `DECIDE_DOMAIN` w `.env`, potem
-`scripts/init.sh`. Na maszynie, która już działa, `init.sh` nie nadpisuje ustawionych wartości, więc w
-`env/identity.env` zmień ręcznie `APP_URL_DI_DECISION` (dotąd adres odbiornika) na `https://<DECIDE_DOMAIN>`;
-`REDIRECT_DI_DECISION` i `PDI_CONSOLE_URL` wpisze sam. Następnie `configure` (adres powrotu i rola
+`scripts/init.sh` (`REDIRECT_DI_DECISION` i `PDI_CONSOLE_URL` wpisze sam). Oba adresy DI Decision w di-identity
+ustawia `compose.yaml`: `APP_URL_DI_DECISION` to odbiornik (`https://<PDI_DOMAIN>`, tylko on odpowiada na podpisane
+`/api/suite/connections` i `/api/suite/operating-model`), `PAGE_URL_DI_DECISION` to konsola (`https://<DECIDE_DOMAIN>`,
+link w przełączniku aplikacji i na stronie Applications); wartość w `env/identity.env` nic nie zmienia.
+Następnie `configure` (adres powrotu i rola
 `decisions-reader` dla DI Definition; di-identity z `serviceOnlyRoles`), `scripts/suite-secrets.sh` (sekret konsoli
 i `CI_PDI_URL` DI Definition) i `docker compose up -d`.
 ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity

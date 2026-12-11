@@ -29,6 +29,11 @@ test('the suite issuer is Caddy inside the network, so apps reach it without lea
     // Every public name is Caddy inside the network: apps call each other without leaving the machine.
     for (const d of ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL']) assert.match(service('caddy'), new RegExp(`aliases:[\\s\\S]*- "\\$\\{${d}_DOMAIN\\}"`), d);
     assert.match(service('identity'), /OIDC_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
+    // DI Decision: signed /api/suite/* only on pdi's receiver, the page is the console; service accounts for the app
+    // switcher (contract 0.38.0).
+    assert.match(service('identity'), /APP_URL_DI_DECISION: https:\/\/\$\{PDI_DOMAIN\}\n/);
+    assert.match(service('identity'), /PAGE_URL_DI_DECISION: https:\/\/\$\{DECIDE_DOMAIN\}\n/);
+    assert.match(service('identity'), /OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control\n/);
     assert.match(service('pdi-mcp'), /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
 });
 
