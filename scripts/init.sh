@@ -81,8 +81,7 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   env_fill env/identity.env APP_URL_DI_RELEASE "https://$shipscope"
   env_fill env/identity.env APP_URL_DI_RELEASE_CONTROL "https://$control"
   env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
-  # DI Decision's address is its console (DA4); the Admin Console asks it about its connections (Connections).
-  env_fill env/identity.env APP_URL_DI_DECISION "https://$decide"
+  # DI Decision's two addresses (its receiver and its console) come from compose.yaml.
   env_fill env/identity.env APP_URL_DI_CHANNELS "https://$channels"
 fi
 
