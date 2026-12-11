@@ -63,6 +63,7 @@ test('pdi console: the registry volume, its public address and the suite sign-in
     assert.match(console, /command: \["pdi-console"\]/);
     assert.match(console, /PDI_CONSOLE_PUBLIC_URL: https:\/\/\$\{DECIDE_DOMAIN\}/);
     assert.match(console, /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
+    assert.match(console, /PDI_SUITE_HOME_URL: https:\/\/\$\{ID_DOMAIN\}\/admin\n/, 'the app switcher leads to the Admin Console');
     assert.doesNotMatch(console, /ports:/, 'only Caddy publishes ports');
 });
 

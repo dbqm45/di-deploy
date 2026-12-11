@@ -16,7 +16,9 @@ DNS i portami 80/443. Od zera do suity pod własnym adresem krok po kroku: [`HET
 
 Konsola DI Decision (`pdi-console`, DA4) działa pod `DECIDE_DOMAIN`: logowanie przez suitę (klient `di-decision`,
 `PDI_SUITE_CLIENT_SECRET` w `env/pdi.env` od `suite-secrets.sh`), ten sam rejestr co odbiornik i MCP. Bez sekretu
-konsola nie startuje i restartuje się, dopóki `suite-secrets.sh` go nie wpisze. DI Definition czyta kopię indeksu
+konsola nie startuje i restartuje się, dopóki `suite-secrets.sh` go nie wpisze. `compose.yaml` podaje jej też adres
+Admin Console (`PDI_SUITE_HOME_URL`, z `ID_DOMAIN`): przełącznik aplikacji w pasku górnym i link „Manage ›” sekcji
+Connected. DI Definition czyta kopię indeksu
 decyzji przez API MCP (`CI_PDI_URL`) własnym kontem usługowym (rola `di-decision:decisions-reader`; pdi przyjmuje je
 tylko od klientów z `PDI_SERVICE_CLIENTS`). W Release Control Caddy kieruje `/api/*` prosto do API, a nie
 przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób i dziennik audytu).
