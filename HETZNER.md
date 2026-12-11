@@ -250,6 +250,49 @@ for k in GITHUB_APP_ID GITHUB_APP_SLUG GITHUB_APP_CLIENT_ID GITHUB_APP_CLIENT_SE
 DI Release pokazuje wdrożenia z GitHub Deployments (workflow z `environment:`). Usługi wdrażane tylko przez to repo
 takich wpisów nie zostawiają, więc ich macierz zostaje pusta.
 
+### GitHub App (DI Decision)
+
+DI Decision uruchamia fazy tf w repozytorium produktu i czyta z niego pliki zmiany własną aplikacją GitHub, nie
+tokenem osobistym (dbqm45/pdi, `docs/plan-github-app-suity.md`, krok 1). Każde wywołanie dostaje token na godzinę,
+tylko dla tego repozytorium i tylko z potrzebnym uprawnieniem.
+
+1. github.com → awatar → **Settings → Developer settings → GitHub Apps → New GitHub App** (uprawnienia jak
+   w `deploy/github-app-manifest.json` w dbqm45/pdi):
+   - **GitHub App name** np. `DI Decision (moja-firma)`, **Homepage URL** `https://decide.suite.twojadomena.pl`;
+   - bez Callback URL i Setup URL; **Webhook → Active** odznaczone;
+   - **Repository permissions:** Actions: Read and write; Contents: Read-only; Pull requests: Read-only; Metadata:
+     Read-only (GitHub zaznacza sam); nic więcej;
+   - instalacja **Only on this account**.
+2. Na stronie aplikacji: **App ID** w zakładce **General**, **Private key** (Generate a private key, pobiera `.pem`).
+3. **Install App** → konto z repozytorium produktu → **Only select repositories** → tylko repozytorium z
+   `PDI_DISPATCH_REPO`.
+4. Plik `.pem` na serwer z terminala na swoim komputerze (`scp <plik>.pem root@<IP>:/root/di-decision.pem`), potem na
+   serwerze, w `/opt/di-deploy`:
+
+   ```sh
+   read -rp 'App ID: ' a; export a
+   python3 - <<'EOF'
+   import os, pathlib, re
+   key = pathlib.Path('/root/di-decision.pem').read_text().strip().replace('\n', '\\n')
+   p = pathlib.Path('env/pdi.env'); text = p.read_text()
+   for name, value in (('PDI_GITHUB_APP_ID', os.environ['a']), ('PDI_GITHUB_APP_PRIVATE_KEY', key)):
+       line = f'{name}={value}'  # plik sprzed tej wersji nie ma tych zmiennych: wtedy dopisuje je na końcu
+       text, n = re.subn(rf'(?m)^{name}=.*$', lambda m: line, text)
+       text = text if n else text.rstrip('\n') + '\n' + line + '\n'
+   p.write_text(text)
+   EOF
+   unset a; rm /root/di-decision.pem
+   docker compose up -d pdi-receiver pdi-mcp pdi-console
+   ```
+
+Sprawdzenie: obie zmienne mają wartość, a w Admin Console (Connections) GitHub przy DI Decision jest `connected`;
+pierwsza decyzja na bramce uruchamia fazę (w stanie zmiany `dispatch.status: sent`). `PDI_GITHUB_TOKEN`
+i `PDI_GITHUB_READ_TOKEN` z aplikacją nie są potrzebne; wyczyść je, gdy faza ruszy przez aplikację.
+
+```sh
+for k in PDI_GITHUB_APP_ID PDI_GITHUB_APP_PRIVATE_KEY; do printf '%s ' $k; grep -c "^$k=.\+" env/pdi.env; done
+```
+
 ### Aplikacja Slack (DI Channels)
 
 1. Przestrzeń Slacka (slack.com/get-started; plan Free wystarcza). Konto zakładaj na ten sam e-mail, którym logujesz
