@@ -208,6 +208,8 @@ services:
       PDI_SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
       PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
       PDI_CONSOLE_PUBLIC_URL: https://${DECIDE_DOMAIN}
+      # The suite start page in the Admin Console: the console's app switcher and its "Manage ›" link to Connections.
+      PDI_SUITE_HOME_URL: https://${ID_DOMAIN}/admin
       PDI_CONSOLE_LISTEN: 0.0.0.0
       PDI_CONSOLE_PORT: "8788"
     volumes:
