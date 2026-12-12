@@ -155,6 +155,24 @@ bramce zmiany. `scripts/init.sh` losuje sekret nadawcy `PDI_DI_QUALITY_SIGNING_S
 Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_EVENTS_URL=https://<PDI_DOMAIN>`
 (qa-platform `docs/ci.md`). Bez tych dwóch zmiennych `qa` niczego nie wysyła.
 
+## Sprintdeck
+
+Sprintdeck (`dbqm45/sprintdeck`, Next.js z Supabase) nie działa na tej maszynie: stoi na hostingu Next.js (np. Vercel)
+z projektem Supabase Cloud. Suita zna go tylko z adresu. Bez `APP_URL_SPRINTDECK` jego kafelek w przełączniku
+aplikacji jest szary („no page here”), a bez roli Sprintdeck w organizacji też („No access”). Po wdrożeniu
+Sprintdecka pod adresem `https://<adres sprintdecka>`:
+
+1. W `env/identity.env` ustaw `APP_URL_SPRINTDECK=https://<adres sprintdecka>` i
+   `REDIRECT_SPRINTDECK=https://<adres sprintdecka>/auth/suite/callback`, potem
+   `docker compose --profile admin run --rm identity-admin configure`, `scripts/suite-secrets.sh` i
+   `docker compose up -d identity`.
+2. Sekret klienta `SUITE_CLIENT_SECRET_SPRINTDECK` z `env/identity.env` przenieś ręcznie tam, gdzie działa Sprintdeck:
+   jako jego `SUITE_CLIENT_SECRET` i jako sekret dostawcy Keycloak w Supabase Auth (Client ID `sprintdeck`, adres
+   `https://<ID_DOMAIN>/realms/suite`, e-mail opcjonalny). Pozostałe ustawienia Sprintdecka: jego `README.md`.
+3. W Admin Console: Applications → Sprintdeck włączony, Members → rola Sprintdeck `member` dla osób.
+4. Opcjonalnie pokój z agendy DI Decision: `PDI_SPRINTDECK_URL` i `PDI_SPRINTDECK_SECRET` w `env/pdi.env` (ten sam
+   losowy sekret co w Sprintdecku), potem `docker compose up -d pdi-console pdi-mcp`.
+
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
