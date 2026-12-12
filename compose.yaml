@@ -72,7 +72,11 @@ services:
   # --- DI Identity: Keycloak (realm suite) and the di-identity service ---
   keycloak:
     <<: *app
-    image: keycloak/keycloak:26.7
+    # Keycloak 26.7 with the suite's sign-in theme, released by di-identity with its own tags (keycloak/Dockerfile).
+    build:
+      context: ${SRC:-..}/di-identity
+      dockerfile: keycloak/Dockerfile
+    image: ghcr.io/dbqm45/di-identity-keycloak:${DI_IDENTITY_TAG:-latest}
     command: start
     environment:
       KC_DB: postgres

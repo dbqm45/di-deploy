@@ -128,7 +128,7 @@ test('DI Definition and DI Release Control: their own databases, behind Caddy as
 });
 
 test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by default, pinned in the template) and can also be built', () => {
-    const apps = ['identity', 'shipscope-migrate', 'pdi-receiver', 'channels', 'definition', 'release-control-migrate', 'release-control-api', 'release-control-web'];
+    const apps = ['keycloak', 'identity', 'shipscope-migrate', 'pdi-receiver', 'channels', 'definition', 'release-control-migrate', 'release-control-api', 'release-control-web'];
     for (const name of apps) {
         assert.match(service(name), /image: ghcr\.io\/dbqm45\/[a-z0-9_/-]+:\$\{[A-Z_]+_TAG:-latest\}/, name);
         assert.match(service(name), /build:/, `${name}: docker compose build still works from SRC`);

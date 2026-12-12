@@ -173,6 +173,11 @@ i `CI_PDI_URL` DI Definition) i `docker compose up -d`.
 ShipScope i DI Release Control same uruchamiają migracje przed nowym kodem (`*-migrate`), DI Definition i di-identity
 przy starcie.
 
+Raz, przy przejściu na Keycloak z motywem logowania suity (di-identity od 0.1.40, obraz `di-identity-keycloak` z tym
+samym `DI_IDENTITY_TAG`; plan w `dbqm45/di-identity` `docs/plan-motyw-logowania.md`): po wdrożeniu uruchom `configure`,
+który ustawia realmowi `loginTheme: suite`. Do tego czasu strony logowania wyglądają jak dotąd; kolejność jest
+bezpieczna w obie strony.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko
