@@ -24,6 +24,7 @@ services:
   shipscope-web: *node-ca
   shipscope-worker: *node-ca
   release-control-api: *node-ca
+  sprintdeck: *node-ca
   pdi-receiver: *python-ca
   pdi-mcp: *python-ca
   pdi-console: *python-ca

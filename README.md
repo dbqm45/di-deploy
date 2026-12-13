@@ -13,6 +13,7 @@ DNS i portami 80/443. Od zera do suity pod własnym adresem krok po kroku: [`HET
 | DI Channels | `dbqm45/di-channels` | `channels` | `CHANNELS_DOMAIN` |
 | DI Definition | `dbqm45/ci_for_sdlc` | `definition` | `DEFINITION_DOMAIN` |
 | DI Release Control | `dbqm45/evdt-shipscope-flags` | `release-control-migrate`, `release-control-api`, `release-control-web` | `RELEASE_CONTROL_DOMAIN` |
+| Sprintdeck | `dbqm45/sprintdeck` | `sprintdeck` (baza w Supabase Cloud) | `SPRINTDECK_DOMAIN` |
 
 Konsola DI Decision (`pdi-console`, DA4) działa pod `DECIDE_DOMAIN`: logowanie przez suitę (klient `di-decision`,
 `PDI_SUITE_CLIENT_SECRET` w `env/pdi.env` od `suite-secrets.sh`), ten sam rejestr co odbiornik i MCP. Bez sekretu
@@ -32,7 +33,7 @@ przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób
 | `postgres/init.sql` | rola i baza dla każdej aplikacji, bez superużytkownika i bez obchodzenia RLS; idempotentny |
 | `scripts/db-init.sh` | uruchamia `init.sql` na działającej bazie po dodaniu aplikacji (sam z siebie działa tylko przy nowym woluminie) |
 | `env.example/` | wzory `.env` (domeny, hasła baz) i `env/<aplikacja>.env` (sekrety każdej aplikacji osobno) |
-| `scripts/init.sh` | tworzy `.env` i `env/` ze wzorów, losuje hasła i klucze, wspólne sekrety par aplikacji (pdi ↔ DI Channels, pdi ↔ DI Definition, DI Channels ↔ DI Definition) i — przy prawdziwych domenach — adresy między aplikacjami oraz adresy powrotu logowania; nigdy nie nadpisuje ustawionej wartości |
+| `scripts/init.sh` | tworzy `.env` i `env/` ze wzorów, losuje hasła i klucze, wspólne sekrety par aplikacji (pdi ↔ DI Channels, pdi ↔ DI Definition, DI Channels ↔ DI Definition, pdi ↔ Sprintdeck) i — przy prawdziwych domenach — adresy między aplikacjami oraz adresy powrotu logowania; nigdy nie nadpisuje ustawionej wartości |
 | `scripts/suite-secrets.sh` | sekrety klientów z Keycloak do `env/identity.env` i do każdej aplikacji logującej przez suitę (z `SUITE_ORGANIZATION`) |
 | `scripts/smoke.sh` | sprawdza każdą domenę z zewnątrz, także to, co ma NIE być publiczne |
 | `scripts/suite-check.sh`, `scripts/agent-check.mjs` | sprawdzenie całości: stan połączeń z konsoli, DI Release → pdi przez publiczny adres; agent przez MCP (na komputerze właściciela) |
@@ -157,21 +158,29 @@ Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_
 
 ## Sprintdeck
 
-Sprintdeck (`dbqm45/sprintdeck`, Next.js z Supabase) nie działa na tej maszynie: stoi na hostingu Next.js (np. Vercel)
-z projektem Supabase Cloud. Suita zna go tylko z adresu. Bez `APP_URL_SPRINTDECK` jego kafelek w przełączniku
-aplikacji jest szary („no page here”), a bez roli Sprintdeck w organizacji też („No access”). Po wdrożeniu
-Sprintdecka pod adresem `https://<adres sprintdecka>`:
+Sprintdeck (`dbqm45/sprintdeck`, Next.js z Supabase) działa na tej maszynie jako usługa `sprintdeck` pod
+`SPRINTDECK_DOMAIN`, ale jego baza, logowanie Supabase i Realtime są w projekcie Supabase Cloud, nie w tutejszym
+Postgresie. Adres i klucz publiczny (publishable) tego projektu są wbudowane w obraz: ustawia je workflow CI
+Sprintdecka ze zmiennych repozytorium `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (jego
+`README.md`, „Wdrożenie”). Klucza `secret`/`service_role` Supabase nie potrzeba ani tu, ani w obrazie. Do
+`docker compose build sprintdeck` te same dwie wartości podaj w `.env` jako `SPRINTDECK_SUPABASE_URL` i
+`SPRINTDECK_SUPABASE_PUBLISHABLE_KEY`.
 
-1. W `env/identity.env` ustaw `APP_URL_SPRINTDECK=https://<adres sprintdecka>` i
-   `REDIRECT_SPRINTDECK=https://<adres sprintdecka>/auth/suite/callback`, potem
-   `docker compose --profile admin run --rm identity-admin configure`, `scripts/suite-secrets.sh` i
-   `docker compose up -d identity`.
-2. Sekret klienta `SUITE_CLIENT_SECRET_SPRINTDECK` z `env/identity.env` przenieś ręcznie tam, gdzie działa Sprintdeck:
-   jako jego `SUITE_CLIENT_SECRET` i jako sekret dostawcy Keycloak w Supabase Auth (Client ID `sprintdeck`, adres
-   `https://<ID_DOMAIN>/realms/suite`, e-mail opcjonalny). Pozostałe ustawienia Sprintdecka: jego `README.md`.
-3. W Admin Console: Applications → Sprintdeck włączony, Members → rola Sprintdeck `member` dla osób.
-4. Opcjonalnie pokój z agendy DI Decision: `PDI_SPRINTDECK_URL` i `PDI_SPRINTDECK_SECRET` w `env/pdi.env` (ten sam
-   losowy sekret co w Sprintdecku), potem `docker compose up -d pdi-console pdi-mcp`.
+Raz, przy dodaniu Sprintdecka:
+
+1. Rekord DNS `sprintdeck.` na tę maszynę, `SPRINTDECK_DOMAIN` w `.env`, potem `scripts/init.sh`: wpisze
+   `APP_URL_SPRINTDECK` i `REDIRECT_SPRINTDECK` (`https://<SPRINTDECK_DOMAIN>/auth/suite/callback`) w
+   `env/identity.env`, `PDI_SPRINTDECK_URL` w `env/pdi.env` i wspólny sekret pokoju z agendy DI Decision
+   (`PDI_SPRINTDECK_SECRET` w `env/pdi.env` i `env/sprintdeck.env`). Wartości już ustawione zostają: sprawdź, czy
+   wpisane wcześniej ręcznie wskazują ten adres.
+2. `docker compose --profile admin run --rm identity-admin configure` i `scripts/suite-secrets.sh`: wpisze
+   `SUITE_CLIENT_SECRET` (sekret klienta `sprintdeck`) i `SUITE_ORGANIZATION` w `env/sprintdeck.env`; adres realmu
+   (`SUITE_ISSUER`) i adres publiczny (`SPRINTDECK_PUBLIC_URL`) podaje `compose.yaml`.
+3. W Supabase Auth dostawca Keycloak: Client ID `sprintdeck`, ten sam sekret co `SUITE_CLIENT_SECRET_SPRINTDECK` z
+   `env/identity.env`, adres `https://<ID_DOMAIN>/realms/suite`, e-mail opcjonalny; Site URL
+   `https://<SPRINTDECK_DOMAIN>`.
+4. `docker compose up -d identity sprintdeck pdi-console pdi-mcp` (albo workflow Deploy), potem `scripts/smoke.sh`.
+5. W Admin Console: Applications → Sprintdeck włączony, Members → rola Sprintdeck `member` dla osób.
 
 ## Aktualizacja
 

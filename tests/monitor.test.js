@@ -29,7 +29,7 @@ exit 0`);
 fake('openssl', 'case "$1" in s_client) echo CERT ;; x509) [ -e "$FAKE/cert-expiring" ] && exit 1; exit 0 ;; esac');
 fake('df', 'printf "Filesystem 1024-blocks Used Available Capacity Mounted\\n/dev/x 100 50 50 $(cat "$FAKE/disk" 2>/dev/null || echo 40)%% /\\n"');
 
-const SERVICES = 'caddy db keycloak identity shipscope-web shipscope-worker pdi-receiver pdi-mcp pdi-console channels definition release-control-api release-control-web'.split(' ');
+const SERVICES = 'caddy db keycloak identity shipscope-web shipscope-worker pdi-receiver pdi-mcp pdi-console channels definition release-control-api release-control-web sprintdeck'.split(' ');
 const allRunning = () => SERVICES.map((s) => `${s} running ${s === 'db' ? 'healthy' : ''}`).join('\n') + '\nshipscope-migrate exited \n';
 
 let n = 0;
@@ -38,7 +38,7 @@ function setup() {
     const dir = path.join(TMP, `d${++n}`);
     fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
     for (const f of ['monitor.sh', 'lib.sh']) fs.copyFileSync(path.join(ROOT, 'scripts', f), path.join(dir, 'scripts', f));
-    fs.writeFileSync(path.join(dir, '.env'), ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'DECIDE', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL']
+    fs.writeFileSync(path.join(dir, '.env'), ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'DECIDE', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL', 'SPRINTDECK']
         .map((k) => `${k}_DOMAIN=${k.toLowerCase()}.suite.test`).join('\n') + '\nALERT_WEBHOOK_URL=https://hooks.example/secret-hook\n');
     fs.mkdirSync(path.join(dir, 'backups', '2026-11-30T0315Z'), { recursive: true });
     const f = path.join(dir, 'fake');
