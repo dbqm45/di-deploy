@@ -113,7 +113,7 @@ services:
       ADMIN_PUBLIC_URL: https://${ID_DOMAIN}
       # Suite applications whose service accounts may call di-identity: DI Channels finds people, the others draw the
       # app switcher from /api/suite/applications (contract 0.38.0).
-      OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control
+      OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control,sprintdeck
       # DI Decision has two addresses: the Admin Console asks pdi's receiver about its connections and operating
       # model (signed /api/suite/*), and the app switcher and "Open settings" lead to its console.
       APP_URL_DI_DECISION: https://${PDI_DOMAIN}
