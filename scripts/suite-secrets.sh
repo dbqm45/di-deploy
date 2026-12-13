@@ -3,10 +3,12 @@
 # (SUITE_CLIENT_SECRET_<CLIENT>, di-identity's own `secrets` command) and hands each app its own one:
 # DI Release (env/shipscope.env) and DI Channels (env/channels.env, with DI_IDENTITY_URL: the three go together) as
 # SUITE_CLIENT_SECRET with SUITE_ISSUER; DI Definition (env/definition.env, CI_SUITE_*) and DI Release Control
-# (env/release-control.env, OIDC_*) also with the organization, SUITE_ORGANIZATION from .env; DI Definition also gets
+# (env/release-control.env, OIDC_*) and Sprintdeck (env/sprintdeck.env, SUITE_*; its issuer from compose.yaml) also
+# with the organization, SUITE_ORGANIZATION from .env; DI Definition also gets
 # CI_PDI_URL (its copy of the suite decisions from pdi's read API, with its own service account). DI Decision's console
 # (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET. Then restart those apps:
-#   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api pdi-console
+#   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api pdi-console \
+#     sprintdeck
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
@@ -31,6 +33,8 @@ if [ -n "$organization" ]; then
   env_fill env/release-control.env OIDC_ISSUER "$issuer"
   env_fill env/release-control.env OIDC_ORGANIZATION "$organization"
   env_fill env/release-control.env OIDC_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_RELEASE_CONTROL)"
+  env_fill env/sprintdeck.env SUITE_ORGANIZATION "$organization"
+  env_fill env/sprintdeck.env SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_SPRINTDECK)"
 else
-  echo "  (DI Definition and DI Release Control: set SUITE_ORGANIZATION in .env, then run this again)"
+  echo "  (DI Definition, DI Release Control and Sprintdeck: set SUITE_ORGANIZATION in .env, then run this again)"
 fi

@@ -31,6 +31,13 @@
 	}
 }
 
+# Sprintdeck: planning poker (its database is in Supabase Cloud).
+{$SPRINTDECK_DOMAIN} {
+	handle {
+		reverse_proxy sprintdeck:3000
+	}
+}
+
 # DI Release (ShipScope): dashboard, settings, API, webhooks.
 {$SHIPSCOPE_DOMAIN} {
 	handle {

@@ -45,6 +45,8 @@ control="https://$(env_get .env RELEASE_CONTROL_DOMAIN)"
 check 200 "$control/" "DI Release Control dashboard"
 check 200 "$control/api/health" "DI Release Control API"
 check 401 "$control/api/me" "DI Release Control needs a login"
+sprintdeck="https://$(env_get .env SPRINTDECK_DOMAIN)"
+check 200 "$sprintdeck/api/health" "Sprintdeck"
 
 # The suite's own address, when set: a temporary redirect to the sign-in and the Admin Console.
 root="$(env_get .env ROOT_DOMAIN)"
@@ -59,5 +61,6 @@ signin "$id/admin/login" "Admin Console"
 signin "https://$(env_get .env SHIPSCOPE_DOMAIN)/auth/suite/login" "DI Release"
 signin "https://$(env_get .env DEFINITION_DOMAIN)/api/auth/suite/login" "DI Definition"
 signin "$control/api/auth/login" "DI Release Control"
+signin "$sprintdeck/auth/suite/login" "Sprintdeck"
 
 [ "$failed" = 0 ] && echo "smoke: all ok" || { echo "smoke: failed" >&2; exit 1; }

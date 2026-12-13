@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir -p env agent-keys
 [ -f .env ] || cp env.example/root.env .env
-for app in identity shipscope shipscope-worker pdi channels definition release-control; do
+for app in identity shipscope shipscope-worker pdi channels definition release-control sprintdeck; do
   [ -f "env/$app.env" ] || cp "env.example/$app.env" "env/$app.env"
 done
 
@@ -49,6 +49,8 @@ shared x env/identity.env CHANNELS_ADMIN_SECRET_DI_CHANNELS env/channels.env SUI
 shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
 shared x env/pdi.env PDI_CI_FOR_SDLC_SIGNING_SECRET env/definition.env PDI_SIGNING_SECRET
 shared x env/channels.env CI_CHANNELS_SIGNING_SECRET env/definition.env CI_CHANNELS_SIGNING_SECRET
+# DI Decision signs the agenda it hands to a Sprintdeck room, and Sprintdeck the results it sends back.
+shared x env/pdi.env PDI_SPRINTDECK_SECRET env/sprintdeck.env PDI_SPRINTDECK_SECRET
 
 # The sealing key pair of ShipScope, from its own image: the public half for both processes, the private half for
 # the worker only. Skipped when the image is not built yet (run again after `docker compose build`).
@@ -84,11 +86,17 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   # DI Decision's two addresses (its receiver and its console) come from compose.yaml.
   env_fill env/identity.env APP_URL_DI_CHANNELS "https://$channels"
 fi
+# Sprintdeck: its tile in the app switcher, its sign-in redirect and DI Decision's "Discuss with team" room.
+if sprintdeck="$(domain SPRINTDECK_DOMAIN)"; then
+  env_fill env/identity.env APP_URL_SPRINTDECK "https://$sprintdeck"
+  env_fill env/identity.env REDIRECT_SPRINTDECK "https://$sprintdeck/auth/suite/callback"
+  env_fill env/pdi.env PDI_SPRINTDECK_URL "https://$sprintdeck"
+fi
 
 echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"
 echo "To fill in by hand:"
 for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env DECIDE_DOMAIN" ".env CHANNELS_DOMAIN" \
-  ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
+  ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" ".env SPRINTDECK_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
   "env/shipscope.env GITHUB_APP_CLIENT_ID" ".env SUITE_ORGANIZATION" "env/channels.env SLACK_SIGNING_SECRET" \
   "env/definition.env CI_BOOTSTRAP_EMAIL" "env/definition.env ATLASSIAN_CLIENT_ID"; do
   set -- $pair

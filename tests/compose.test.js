@@ -27,7 +27,7 @@ test('only Caddy publishes ports, on 80 and 443', () => {
 
 test('the suite issuer is Caddy inside the network, so apps reach it without leaving the machine', () => {
     // Every public name is Caddy inside the network: apps call each other without leaving the machine.
-    for (const d of ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL']) assert.match(service('caddy'), new RegExp(`aliases:[\\s\\S]*- "\\$\\{${d}_DOMAIN\\}"`), d);
+    for (const d of ['ID', 'SHIPSCOPE', 'PDI', 'MCP', 'CHANNELS', 'DEFINITION', 'RELEASE_CONTROL', 'SPRINTDECK']) assert.match(service('caddy'), new RegExp(`aliases:[\\s\\S]*- "\\$\\{${d}_DOMAIN\\}"`), d);
     assert.match(service('identity'), /OIDC_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
     // DI Decision: signed /api/suite/* only on pdi's receiver, the page is the console; service accounts for the app
     // switcher (contract 0.38.0).
@@ -78,7 +78,7 @@ test('channels: its delivery marks live in a volume, so a restart does not send 
 });
 
 test('each app reads only its own env file', () => {
-    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', 'pdi-console': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control' };
+    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', 'pdi-console': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control', sprintdeck: 'sprintdeck' };
     for (const [name, app] of Object.entries(own)) {
         const files = [...service(name).matchAll(/env\/([a-z-]+)\.env/g)].map((m) => m[1]);
         assert.deepStrictEqual(files, [app], name);
@@ -128,7 +128,7 @@ test('DI Definition and DI Release Control: their own databases, behind Caddy as
 });
 
 test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by default, pinned in the template) and can also be built', () => {
-    const apps = ['keycloak', 'identity', 'shipscope-migrate', 'pdi-receiver', 'channels', 'definition', 'release-control-migrate', 'release-control-api', 'release-control-web'];
+    const apps = ['keycloak', 'identity', 'shipscope-migrate', 'pdi-receiver', 'channels', 'definition', 'release-control-migrate', 'release-control-api', 'release-control-web', 'sprintdeck'];
     for (const name of apps) {
         assert.match(service(name), /image: ghcr\.io\/dbqm45\/[a-z0-9_/-]+:\$\{[A-Z_]+_TAG:-latest\}/, name);
         assert.match(service(name), /build:/, `${name}: docker compose build still works from SRC`);

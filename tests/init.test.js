@@ -20,7 +20,7 @@ const read = (file) => Object.fromEntries(fs.readFileSync(path.join(TMP, file), 
 
 test('first run: every file, random secrets, shared secrets equal at both ends, no links with example domains', () => {
     const out = run();
-    for (const app of ['identity', 'shipscope', 'shipscope-worker', 'pdi', 'channels', 'definition', 'release-control']) {
+    for (const app of ['identity', 'shipscope', 'shipscope-worker', 'pdi', 'channels', 'definition', 'release-control', 'sprintdeck']) {
         assert.ok(fs.existsSync(path.join(TMP, 'env', `${app}.env`)), app);
         assert.strictEqual(fs.statSync(path.join(TMP, 'env', `${app}.env`)).mode & 0o077, 0, `env/${app}.env is private`);
     }
@@ -33,6 +33,9 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.strictEqual(channels.PDI_CHANNELS_SIGNING_SECRET, pdi.PDI_CHANNELS_SIGNING_SECRET);
     assert.strictEqual(definition.PDI_SIGNING_SECRET, pdi.PDI_CI_FOR_SDLC_SIGNING_SECRET);
     assert.strictEqual(definition.CI_CHANNELS_SIGNING_SECRET, channels.CI_CHANNELS_SIGNING_SECRET);
+    assert.match(pdi.PDI_SPRINTDECK_SECRET, /^[0-9a-f]{64}$/, 'the Sprintdeck room pair');
+    assert.strictEqual(read('env/sprintdeck.env').PDI_SPRINTDECK_SECRET, pdi.PDI_SPRINTDECK_SECRET);
+    assert.strictEqual(pdi.PDI_SPRINTDECK_URL, '', 'no room before the domain is real');
     const identityEnv = read('env/identity.env');
     assert.match(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, /^[0-9a-f]{64}$/);
     assert.strictEqual(read('env/shipscope.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_RELEASE);
@@ -79,7 +82,9 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(identity.APP_URL_DI_DECISION, undefined); // compose.yaml sets both of DI Decision's addresses
     assert.strictEqual(read('env/pdi.env').PDI_CONSOLE_URL, 'https://decide.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_CHANNELS, `https://${read('.env').CHANNELS_DOMAIN}`);
-    assert.strictEqual(identity.APP_URL_SPRINTDECK, '');
+    assert.strictEqual(identity.APP_URL_SPRINTDECK, 'https://sprintdeck.acme.dev');
+    assert.strictEqual(identity.REDIRECT_SPRINTDECK, 'https://sprintdeck.acme.dev/auth/suite/callback');
+    assert.strictEqual(read('env/pdi.env').PDI_SPRINTDECK_URL, 'https://sprintdeck.acme.dev');
 
     const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
     const rootBefore = fs.readFileSync(file, 'utf8');
