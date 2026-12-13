@@ -33,7 +33,7 @@ test('the suite issuer is Caddy inside the network, so apps reach it without lea
     // switcher (contract 0.38.0).
     assert.match(service('identity'), /APP_URL_DI_DECISION: https:\/\/\$\{PDI_DOMAIN\}\n/);
     assert.match(service('identity'), /PAGE_URL_DI_DECISION: https:\/\/\$\{DECIDE_DOMAIN\}\n/);
-    assert.match(service('identity'), /OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control\n/);
+    assert.match(service('identity'), /OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control,sprintdeck\n/);
     assert.match(service('pdi-mcp'), /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
 });
 
