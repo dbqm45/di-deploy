@@ -20,7 +20,7 @@ const read = (file) => Object.fromEntries(fs.readFileSync(path.join(TMP, file), 
 
 test('first run: every file, random secrets, shared secrets equal at both ends, no links with example domains', () => {
     const out = run();
-    for (const app of ['identity', 'shipscope', 'shipscope-worker', 'pdi', 'channels', 'definition', 'release-control', 'sprintdeck']) {
+    for (const app of ['identity', 'shipscope', 'shipscope-worker', 'pdi', 'channels', 'definition', 'release-control', 'sprintdeck', 'quality']) {
         assert.ok(fs.existsSync(path.join(TMP, 'env', `${app}.env`)), app);
         assert.strictEqual(fs.statSync(path.join(TMP, 'env', `${app}.env`)).mode & 0o077, 0, `env/${app}.env is private`);
     }
@@ -85,6 +85,8 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(identity.APP_URL_SPRINTDECK, 'https://sprintdeck.acme.dev');
     assert.strictEqual(identity.REDIRECT_SPRINTDECK, 'https://sprintdeck.acme.dev/auth/suite/callback');
     assert.strictEqual(read('env/pdi.env').PDI_SPRINTDECK_URL, 'https://sprintdeck.acme.dev');
+    assert.strictEqual(identity.APP_URL_DI_QUALITY, 'https://quality.acme.dev');
+    assert.strictEqual(identity.REDIRECT_DI_QUALITY, 'https://quality.acme.dev/callback');
 
     const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
     const rootBefore = fs.readFileSync(file, 'utf8');

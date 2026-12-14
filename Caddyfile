@@ -38,6 +38,13 @@
 	}
 }
 
+# DI Quality: test results and reports of the organization's projects.
+{$QUALITY_DOMAIN} {
+	handle {
+		reverse_proxy quality:3000
+	}
+}
+
 # DI Release (ShipScope): dashboard, settings, API, webhooks.
 {$SHIPSCOPE_DOMAIN} {
 	handle {

@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir -p env agent-keys
 [ -f .env ] || cp env.example/root.env .env
-for app in identity shipscope shipscope-worker pdi channels definition release-control sprintdeck; do
+for app in identity shipscope shipscope-worker pdi channels definition release-control sprintdeck quality; do
   [ -f "env/$app.env" ] || cp "env.example/$app.env" "env/$app.env"
 done
 
@@ -25,7 +25,7 @@ shared() {
 
 echo "Generated:"
 for key in POSTGRES_PASSWORD KEYCLOAK_DB_PASSWORD IDENTITY_DB_PASSWORD SHIPSCOPE_DB_PASSWORD DEFINITION_DB_PASSWORD \
-  RELEASE_CONTROL_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
+  RELEASE_CONTROL_DB_PASSWORD QUALITY_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
   env_fill .env "$key" "$(random_hex 24)"
 done
 env_fill env/identity.env DI_EVENTS_SECRET "$(random_hex 32)"
@@ -92,11 +92,16 @@ if sprintdeck="$(domain SPRINTDECK_DOMAIN)"; then
   env_fill env/identity.env REDIRECT_SPRINTDECK "https://$sprintdeck/auth/suite/callback"
   env_fill env/pdi.env PDI_SPRINTDECK_URL "https://$sprintdeck"
 fi
+# DI Quality: its tile in the app switcher and its sign-in redirect.
+if quality="$(domain QUALITY_DOMAIN)"; then
+  env_fill env/identity.env APP_URL_DI_QUALITY "https://$quality"
+  env_fill env/identity.env REDIRECT_DI_QUALITY "https://$quality/callback"
+fi
 
 echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"
 echo "To fill in by hand:"
 for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env DECIDE_DOMAIN" ".env CHANNELS_DOMAIN" \
-  ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" ".env SPRINTDECK_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
+  ".env DEFINITION_DOMAIN" ".env RELEASE_CONTROL_DOMAIN" ".env SPRINTDECK_DOMAIN" ".env QUALITY_DOMAIN" "env/identity.env GOOGLE_CLIENT_ID" \
   "env/shipscope.env GITHUB_APP_CLIENT_ID" ".env SUITE_ORGANIZATION" "env/channels.env SLACK_SIGNING_SECRET" \
   "env/definition.env CI_BOOTSTRAP_EMAIL" "env/definition.env ATLASSIAN_CLIENT_ID"; do
   set -- $pair

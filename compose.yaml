@@ -28,6 +28,7 @@ services:
       DEFINITION_DOMAIN: ${DEFINITION_DOMAIN:?set DEFINITION_DOMAIN in .env}
       RELEASE_CONTROL_DOMAIN: ${RELEASE_CONTROL_DOMAIN:?set RELEASE_CONTROL_DOMAIN in .env}
       SPRINTDECK_DOMAIN: ${SPRINTDECK_DOMAIN:?set SPRINTDECK_DOMAIN in .env}
+      QUALITY_DOMAIN: ${QUALITY_DOMAIN:?set QUALITY_DOMAIN in .env}
       # Optional: the suite's own address, redirected to the sign-in (Caddyfile).
       ROOT_DOMAIN: ${ROOT_DOMAIN:-localhost}
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
@@ -49,6 +50,7 @@ services:
           - "${DEFINITION_DOMAIN}"
           - "${RELEASE_CONTROL_DOMAIN}"
           - "${SPRINTDECK_DOMAIN}"
+          - "${QUALITY_DOMAIN}"
 
   db:
     image: postgres:16-alpine
@@ -60,6 +62,7 @@ services:
       SHIPSCOPE_DB_PASSWORD: ${SHIPSCOPE_DB_PASSWORD:?set SHIPSCOPE_DB_PASSWORD in .env}
       DEFINITION_DB_PASSWORD: ${DEFINITION_DB_PASSWORD:?set DEFINITION_DB_PASSWORD in .env}
       RELEASE_CONTROL_DB_PASSWORD: ${RELEASE_CONTROL_DB_PASSWORD:?set RELEASE_CONTROL_DB_PASSWORD in .env}
+      QUALITY_DB_PASSWORD: ${QUALITY_DB_PASSWORD:?set QUALITY_DB_PASSWORD in .env}
     volumes:
       - db:/var/lib/postgresql/data
       # The folder, not the file: a single-file mount keeps the old file after `git pull` replaces it.
@@ -113,7 +116,7 @@ services:
       ADMIN_PUBLIC_URL: https://${ID_DOMAIN}
       # Suite applications whose service accounts may call di-identity: DI Channels finds people, the others draw the
       # app switcher from /api/suite/applications (contract 0.38.0).
-      OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control,sprintdeck
+      OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control,sprintdeck,di-quality
       # DI Decision has two addresses: the Admin Console asks pdi's receiver about its connections and operating
       # model (signed /api/suite/*), and the app switcher and "Open settings" lead to its console.
       APP_URL_DI_DECISION: https://${PDI_DOMAIN}
@@ -326,6 +329,25 @@ services:
     environment:
       SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
       SPRINTDECK_PUBLIC_URL: https://${SPRINTDECK_DOMAIN}
+
+  # --- DI Quality (di-quality): test results and reports of the organization's projects, behind the suite's sign-in;
+  # its schema migrates at start. The `qa` command (dbqm45/qa-platform) runs in each project's CI, not here ---
+  quality:
+    <<: *app
+    build: ${SRC:-..}/di-quality
+    image: ghcr.io/dbqm45/di-quality:${DI_QUALITY_TAG:-latest}
+    env_file: env/quality.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgres://quality:${QUALITY_DB_PASSWORD}@db:5432/quality
+      DATABASE_SSL: "false"
+      OIDC_ISSUER: https://${ID_DOMAIN}/realms/suite
+      OIDC_AUDIENCE: di-quality
+      PUBLIC_URL: https://${QUALITY_DOMAIN}
+    depends_on:
+      db:
+        condition: service_healthy
 
 networks:
   suite:
