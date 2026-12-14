@@ -175,6 +175,12 @@ Raz, przy dodaniu usługi `quality` (przed pierwszym workflow Deploy z nią, bo 
 5. W Admin Console: Applications → DI Quality włączony, Members → rola DI Quality (`viewer`, `editor` albo `admin`)
    dla osób.
 
+Od di-quality 0.1.3 strona historyjki czyta tytuł i kryteria akceptacji z DI Definition (`DEFINITION_URL`, w
+`compose.yaml` ustawione na `https://<DEFINITION_DOMAIN>`). Konto usługowe `di-quality` potrzebuje do tego roli
+`di-definition:items-reader` (di-identity 0.1.44): raz po wdrożeniu tej wersji uruchom
+`docker compose --profile admin run --rm identity-admin configure`. Bez roli DI Definition odmawia, a strona pokazuje
+kryteria z samych tagów testów z uwagą, że DI Definition jest niedostępne.
+
 ## Sprintdeck
 
 Sprintdeck (`dbqm45/sprintdeck`, Next.js z Supabase) działa na tej maszynie jako usługa `sprintdeck` pod
