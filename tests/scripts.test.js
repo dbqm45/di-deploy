@@ -55,7 +55,7 @@ test('the node checks parse and agent-check needs every argument', () => {
 
 test('the rehearsal overlay stays out of a server start and its CA out of git', () => {
     const overlay = fs.readFileSync(path.join(ROOT, 'rehearsal', 'compose.yaml'), 'utf8');
-    for (const service of ['identity', 'channels', 'definition', 'shipscope-web', 'shipscope-worker', 'release-control-api', 'pdi-receiver', 'pdi-mcp']) {
+    for (const service of ['identity', 'channels', 'definition', 'shipscope-web', 'shipscope-worker', 'release-control-api', 'quality', 'pdi-receiver', 'pdi-mcp']) {
         assert.match(overlay, new RegExp(`^  ${service}: \\*`, 'm'), service);
     }
     // Mounts resolve against the project directory (the repo root), so they must name rehearsal/ca/.

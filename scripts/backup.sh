@@ -1,6 +1,6 @@
 #!/bin/sh
 # Daily backup of the suite's data (README.md, cron): every database (keycloak, identity, shipscope, definition,
-# release_control) with pg_dump and
+# release_control, quality) with pg_dump and
 # the pdi decision registry volume as a tar, into backups/<date>/. Keeps BACKUP_KEEP_DAYS (14) days; with
 # BACKUP_REMOTE (an rsync target) copies the folder off the machine. Dumps hold client secrets and keys: the folder is
 # 0700 and the remote must be private. Check a backup with scripts/restore-check.sh.
@@ -24,7 +24,7 @@ out="$dir/$(date -u +%Y-%m-%dT%H%MZ)"
 umask 077
 mkdir -p "$out"
 
-for db in keycloak identity shipscope definition release_control; do
+for db in keycloak identity shipscope definition release_control quality; do
   docker compose exec -T db pg_dump --username postgres --dbname "$db" --format custom > "$out/$db.dump"
   [ -s "$out/$db.dump" ] || { echo "backup: $db.dump is empty" >&2; exit 1; }
 done

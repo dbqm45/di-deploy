@@ -2,7 +2,7 @@
 
 Wdrożenie Delivery Intelligence Suite na jednej maszynie z Dockerem: `compose.yaml` z Caddy (TLS, osobna domena dla
 każdej aplikacji), jednym Postgresem (osobna baza i rola dla każdej aplikacji) i aplikacjami z ich własnych obrazów.
-Dostawca maszyny: Hetzner Cloud (DA4a, potwierdzone 2026-12-08); działa każda maszyna z Dockerem, ośmioma rekordami
+Dostawca maszyny: Hetzner Cloud (DA4a, potwierdzone 2026-12-08); działa każda maszyna z Dockerem, dziesięcioma rekordami
 DNS i portami 80/443. Od zera do suity pod własnym adresem krok po kroku: [`HETZNER.md`](HETZNER.md).
 
 | Aplikacja | Repo | Usługi w compose | Domena (`.env`) |
@@ -14,6 +14,7 @@ DNS i portami 80/443. Od zera do suity pod własnym adresem krok po kroku: [`HET
 | DI Definition | `dbqm45/ci_for_sdlc` | `definition` | `DEFINITION_DOMAIN` |
 | DI Release Control | `dbqm45/evdt-shipscope-flags` | `release-control-migrate`, `release-control-api`, `release-control-web` | `RELEASE_CONTROL_DOMAIN` |
 | Sprintdeck | `dbqm45/sprintdeck` | `sprintdeck` (baza w Supabase Cloud) | `SPRINTDECK_DOMAIN` |
+| DI Quality | `dbqm45/di-quality` (polecenie `qa`: `dbqm45/qa-platform`) | `quality` | `QUALITY_DOMAIN` |
 
 Konsola DI Decision (`pdi-console`, DA4) działa pod `DECIDE_DOMAIN`: logowanie przez suitę (klient `di-decision`,
 `PDI_SUITE_CLIENT_SECRET` w `env/pdi.env` od `suite-secrets.sh`), ten sam rejestr co odbiornik i MCP. Bez sekretu
@@ -150,11 +151,29 @@ a `MONITOR_CACERT` wskazuje lokalne CA, jak `SMOKE_CACERT`.
 
 ## DI Quality
 
-DI Quality (`dbqm45/qa-platform`, polecenie `qa`) nie jest usługą tej maszyny: uruchamia testy w CI projektu albo
-lokalnie i po przebiegu wysyła wynik (`tests.completed`, kontrakt 0.28.0) do odbiornika pdi, który pokazuje go przy
-bramce zmiany. `scripts/init.sh` losuje sekret nadawcy `PDI_DI_QUALITY_SIGNING_SECRET` w `env/pdi.env`; w CI z DI
-Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i `QA_PDI_EVENTS_URL=https://<PDI_DOMAIN>`
-(qa-platform `docs/ci.md`). Bez tych dwóch zmiennych `qa` niczego nie wysyła.
+DI Quality ma dwie części. Usługa `quality` (`dbqm45/di-quality`) działa na tej maszynie pod `QUALITY_DOMAIN`:
+logowanie przez suitę (klient `di-quality`, `OIDC_CLIENT_SECRET` w `env/quality.env` od `suite-secrets.sh`), własna
+baza `quality`, przełącznik aplikacji; od kroku Q2 planu (`dbqm45/qa-platform` `docs/plan-quality-service.pl.md`)
+przyjmie wyniki testów i pokaże raporty. Polecenie `qa` (`dbqm45/qa-platform`) nie jest usługą tej maszyny: uruchamia
+testy w CI projektu albo lokalnie i po przebiegu wysyła wynik (`tests.completed`, kontrakt 0.28.0) do odbiornika pdi,
+który pokazuje go przy bramce zmiany. `scripts/init.sh` losuje sekret nadawcy `PDI_DI_QUALITY_SIGNING_SECRET` w
+`env/pdi.env`; w CI z DI Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i
+`QA_PDI_EVENTS_URL=https://<PDI_DOMAIN>` (qa-platform `docs/ci.md`). Bez tych dwóch zmiennych `qa` niczego nie wysyła.
+
+Raz, przy dodaniu usługi `quality` (przed pierwszym workflow Deploy z nią, bo compose wymaga `QUALITY_DOMAIN` i
+`QUALITY_DB_PASSWORD`):
+
+1. Rekord DNS `quality.` na tę maszynę, `QUALITY_DOMAIN` w `.env`, potem `git pull` i `scripts/init.sh`: wylosuje
+   `QUALITY_DB_PASSWORD`, utworzy `env/quality.env` i wpisze `APP_URL_DI_QUALITY` oraz `REDIRECT_DI_QUALITY`
+   (`https://<QUALITY_DOMAIN>/callback`) w `env/identity.env`.
+2. `scripts/db-init.sh`: rola i baza `quality`.
+3. `docker compose up -d identity` (nowa lista `OIDC_SERVICE_CLIENTS`), potem
+   `docker compose --profile admin run --rm identity-admin configure` (adres powrotu i rola
+   `di-identity:applications-reader` konta usługowego `di-quality`; potrzebna wersja di-identity z tą rolą w
+   `keycloak/suite.json`) i `scripts/suite-secrets.sh`: wpisze `OIDC_CLIENT_SECRET` w `env/quality.env`.
+4. `docker compose up -d quality` (albo workflow Deploy), potem `scripts/smoke.sh`.
+5. W Admin Console: Applications → DI Quality włączony, Members → rola DI Quality (`viewer`, `editor` albo `admin`)
+   dla osób.
 
 ## Sprintdeck
 

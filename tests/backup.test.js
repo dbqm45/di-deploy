@@ -40,7 +40,7 @@ test('without BACKUP_REMOTE the backup stays on the machine', () => {
     assert.doesNotMatch(r.stdout, /copied to/);
     assert.strictEqual(rsyncLog(s), '');
     const [folder] = fs.readdirSync(path.join(s.dir, 'backups'));
-    for (const file of ['keycloak.dump', 'identity.dump', 'shipscope.dump', 'definition.dump', 'release_control.dump', 'pdi-registry.tar']) {
+    for (const file of ['keycloak.dump', 'identity.dump', 'shipscope.dump', 'definition.dump', 'release_control.dump', 'quality.dump', 'pdi-registry.tar']) {
         assert.ok(fs.statSync(path.join(s.dir, 'backups', folder, file)).size > 0, file);
     }
 });

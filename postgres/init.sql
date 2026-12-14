@@ -11,6 +11,7 @@
 \getenv shipscope_password SHIPSCOPE_DB_PASSWORD
 \getenv definition_password DEFINITION_DB_PASSWORD
 \getenv release_control_password RELEASE_CONTROL_DB_PASSWORD
+\getenv quality_password QUALITY_DB_PASSWORD
 
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD %L', role, password)
 FROM (VALUES
@@ -18,7 +19,8 @@ FROM (VALUES
     ('identity', :'identity_password'),
     ('shipscope_app', :'shipscope_password'),
     ('definition', :'definition_password'),
-    ('release_control', :'release_control_password')
+    ('release_control', :'release_control_password'),
+    ('quality', :'quality_password')
 ) AS wanted(role, password)
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = wanted.role)
 \gexec
@@ -29,7 +31,8 @@ FROM (VALUES
     ('identity', 'identity'),
     ('shipscope', 'shipscope_app'),
     ('definition', 'definition'),
-    ('release_control', 'release_control')
+    ('release_control', 'release_control'),
+    ('quality', 'quality')
 ) AS wanted(db, owner)
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = wanted.db)
 \gexec
