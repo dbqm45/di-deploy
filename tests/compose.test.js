@@ -119,6 +119,10 @@ test('DI Quality reads stories from DI Definition at its public address', () => 
     assert.match(service('quality'), /DEFINITION_URL: https:\/\/\$\{DEFINITION_DOMAIN\}\n/);
 });
 
+test('DI Quality takes runs from a person signed in with qa login', () => {
+    assert.match(service('quality'), /OIDC_AUTHORIZED_PARTIES: di-quality-cli\n/);
+});
+
 test('DI Definition and DI Release Control: their own databases, behind Caddy as their only proxy', () => {
     assert.match(service('definition'), /CI_TRUST_PROXY: "1"/);
     assert.match(service('definition'), /CI_ALLOWED_HOSTS: \$\{DEFINITION_DOMAIN\}/);
