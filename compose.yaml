@@ -344,6 +344,8 @@ services:
       DATABASE_SSL: "false"
       OIDC_ISSUER: https://${ID_DOMAIN}/realms/suite
       OIDC_AUDIENCE: di-quality
+      # qa login (public client di-quality-cli): a person sends runs from a laptop in their own name, without a token.
+      OIDC_AUTHORIZED_PARTIES: di-quality-cli
       PUBLIC_URL: https://${QUALITY_DOMAIN}
       # A story's title and acceptance criteria (GET /api/suite/criteria); needs di-definition:items-reader (configure).
       DEFINITION_URL: https://${DEFINITION_DOMAIN}

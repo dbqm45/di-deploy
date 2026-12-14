@@ -181,6 +181,11 @@ Od di-quality 0.1.3 strona historyjki czyta tytuł i kryteria akceptacji z DI De
 `docker compose --profile admin run --rm identity-admin configure`. Bez roli DI Definition odmawia, a strona pokazuje
 kryteria z samych tagów testów z uwagą, że DI Definition jest niedostępne.
 
+Od di-quality 0.1.5 przebieg można wysłać z laptopa po `qa login` (`qa` 0.2.5), w imieniu osoby i bez tokenu
+wysyłki: `compose.yaml` ustawia `OIDC_AUTHORIZED_PARTIES: di-quality-cli`, więc usługa przyjmuje token publicznego
+klienta `di-quality-cli` (jest w realmie od dawna, odbiorca `di-quality`). Wysłać może tylko osoba z rolą DI Quality
+`editor` albo `admin` w organizacji projektu; `configure` nie jest potrzebne.
+
 ## Sprintdeck
 
 Sprintdeck (`dbqm45/sprintdeck`, Next.js z Supabase) działa na tej maszynie jako usługa `sprintdeck` pod
