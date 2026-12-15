@@ -208,8 +208,13 @@ services:
       # Suite applications whose service accounts read /api/v1/decisions/changes (role di-decision:decisions-reader):
       # DI Definition's copy of the decision index (its CI_PDI_URL, written by scripts/suite-secrets.sh).
       PDI_SERVICE_CLIENTS: di-definition
+      # Hints by meaning as well as words (pdi P2b, docs/plan-przegladanie-decyzji.md): a local multilingual model,
+      # downloaded from huggingface.co on the first request into pdi-models (the image's PDI_SEMANTIC_CACHE). The
+      # prompt's vector is never stored. Threshold: PDI_SEMANTIC_MIN in the env file.
+      PDI_SEMANTIC: "1"
     volumes:
       - pdi-registry:/data/registry
+      - pdi-models:/data/models
     depends_on: [pdi-receiver]
 
   # The console (DA4, pdi docs/plan-da4-konsola-uslugi.md): only with sign-in through the suite, so it stays down
@@ -228,8 +233,11 @@ services:
       PDI_SUITE_HOME_URL: https://${ID_DOMAIN}/admin
       PDI_CONSOLE_LISTEN: 0.0.0.0
       PDI_CONSOLE_PORT: "8788"
+      # "Before you decide": the same hints by meaning as pdi-mcp, the same model volume.
+      PDI_SEMANTIC: "1"
     volumes:
       - pdi-registry:/data/registry
+      - pdi-models:/data/models
     depends_on: [pdi-receiver]
 
   # --- DI Channels (Slack). Its "already sent" marks (di-channels 0.1.9+) live in channels-data, so a restart does not
@@ -360,5 +368,7 @@ volumes:
   db:
   caddy:
   pdi-registry:
+  # pdi's embedding model (~240 MB), so a restart does not download it again; not backed up (downloaded again).
+  pdi-models:
   definition-data:
   channels-data:
