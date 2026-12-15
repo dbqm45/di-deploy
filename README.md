@@ -25,6 +25,14 @@ decyzji przez API MCP (`CI_PDI_URL`) własnym kontem usługowym (rola `di-decisi
 tylko od klientów z `PDI_SERVICE_CLIENTS`). W Release Control Caddy kieruje `/api/*` prosto do API, a nie
 przez nginx dashboardu, który podmieniłby adres klienta na swój (limity prób i dziennik audytu).
 
+Podpowiedzi DI Decision („decyzje związane z tą prośbą” w MCP i „Before you decide” w konsoli) dopasowują także
+znaczenie, nie tylko słowa: `pdi-mcp` i `pdi-console` mają `PDI_SEMANTIC=1`, a mały wielojęzyczny model liczy wektory
+lokalnie w kontenerze (wektor prośby nie jest zapisywany). Przy pierwszej prośbie pobiera się z `huggingface.co`
+(~240 MB) do woluminu `pdi-models`, więc maszyna potrzebuje wtedy wyjścia do tego hosta; bez modelu albo przy błędzie
+podpowiedzi zostają na słowach. Potrzebny obraz pdi z `pdi[semantic]` (z `main` od dbqm45/pdi#327). Wektory z góry:
+`docker compose exec pdi-mcp pdi-records hints --embed`; trafność: `/decisions/hints/stats` w konsoli, próg
+`PDI_SEMANTIC_MIN` w `env/pdi.env`.
+
 ## Co jest gdzie
 
 | Plik | Po co |

@@ -72,6 +72,14 @@ test('pdi console: the registry volume, its public address and the suite sign-in
     assert.doesNotMatch(console, /ports:/, 'only Caddy publishes ports');
 });
 
+test('pdi hints by meaning: MCP and the console turn the model on and keep it in a volume', () => {
+    for (const name of ['pdi-mcp', 'pdi-console']) {
+        assert.match(service(name), /PDI_SEMANTIC: "1"/, name);
+        assert.match(service(name), /pdi-models:\/data\/models/, name);
+    }
+    assert.doesNotMatch(service('pdi-receiver'), /PDI_SEMANTIC/, 'the receiver gives no hints');
+});
+
 test('channels: its delivery marks live in a volume, so a restart does not send a retried message twice', () => {
     assert.match(service('channels'), /channels-data:\/data/, 'channels keeps its delivery marks over restarts');
     assert.match(service('channels'), /DI_CHANNELS_STATE_DIR: \/data/);
