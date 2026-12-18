@@ -58,6 +58,10 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.match(pdi.PDI_DI_QUALITY_SIGNING_SECRET, /^[0-9a-f]{64}$/, 'the DI Quality sender secret, generated here');
     assert.match(out, /PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality/);
     assert.doesNotMatch(out, new RegExp(pdi.PDI_DI_QUALITY_SIGNING_SECRET), 'the secret itself is never printed');
+    assert.match(pdi.PDI_TF_SIGNING_SECRET, /^[0-9a-f]{64}$/, "tf's sender secret, generated here");
+    assert.notStrictEqual(pdi.PDI_TF_SIGNING_SECRET, pdi.PDI_DI_QUALITY_SIGNING_SECRET, 'one secret per sender');
+    assert.match(out, /PDI_TF_SIGNING_SECRET → the repository running tf's phases/);
+    assert.doesNotMatch(out, new RegExp(pdi.PDI_TF_SIGNING_SECRET), 'the secret itself is never printed');
     assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
     assert.match(out, /ShipScope sealing keys: build the images first/);
     assert.doesNotMatch(out, /^Linked:/m, 'no links while the domains are example.com');
