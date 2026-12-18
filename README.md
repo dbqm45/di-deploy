@@ -260,6 +260,13 @@ roli z `configure` DI Channels dostaje 403 przy odczycie połączenia z modelem 
 dopóki odczyt się nie uda. Klucz do gatewaya przyjmującego tylko klucz (`DI_CHANNELS_AI_GATEWAY_KEY` w
 `env/channels.env`) wpisuje ręcznie ten, kto go dostał od właściciela gatewaya.
 
+Raz, przy modelu organizacji w `qa --assist` (di-identity od 0.1.48 z klientem `di-quality-model` i rolą
+`di-identity:model-connection-reader` dla `di-quality`, DI Quality od 0.1.6 z trasą `GET /api/v1/model`, `qa` od
+0.2.10): po wdrożeniu `configure`, potem `scripts/suite-secrets.sh` (`SUITE_MODEL_CLIENT_SECRET` w `env/quality.env`;
+nie zależy od `SUITE_ORGANIZATION`, bo organizację wskazuje każde zapytanie) i `docker compose up -d identity quality`.
+Bez roli DI Quality odpowiada `qa` 503 i `--assist` się zatrzymuje (gdy ustawiony jest `QA_QUALITY_URL`). Klucz do
+gatewaya przyjmującego tylko klucz (`QA_AI_GATEWAY_KEY`) trzyma u siebie ten, kto uruchamia `qa`, nie serwer.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko
