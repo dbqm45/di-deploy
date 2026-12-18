@@ -168,6 +168,14 @@ który pokazuje go przy bramce zmiany. `scripts/init.sh` losuje sekret nadawcy `
 `env/pdi.env`; w CI z DI Quality ustaw tę samą wartość jako sekret `QA_PDI_SIGNING_SECRET` i
 `QA_PDI_EVENTS_URL=https://<PDI_DOMAIN>` (qa-platform `docs/ci.md`). Bez tych dwóch zmiennych `qa` niczego nie wysyła.
 
+Przebiegi faz tf (szablon `sdlc-phase.yml` w repozytorium projektu) też nie są usługą tej maszyny. Podpisują zdarzenia
+(`/events/tf`), dziennik działań agentów (`/audit/tf`) i pytanie drugiego przeglądu o model organizacji (`GET /model`)
+sekretem `PDI_TF_SIGNING_SECRET`, który `scripts/init.sh` losuje w `env/pdi.env`. W repozytorium z przebiegami tf ustaw tę
+samą wartość jako sekret `PDI_TF_SIGNING_SECRET` i zmienną `PDI_EVENTS_URL=https://<PDI_DOMAIN>`. Bez sekretu odbiornik
+nie ma żadnej z tych trzech tras: lista tras w jego logu startowym pokazuje, które są włączone. Na serwerze, na którym
+`scripts/init.sh` uruchomiono przed tą zmianą, uruchom go jeszcze raz (nie zmienia ustawionych wartości) i
+`docker compose up -d pdi-receiver`.
+
 Raz, przy dodaniu usługi `quality` (przed pierwszym workflow Deploy z nią, bo compose wymaga `QUALITY_DOMAIN` i
 `QUALITY_DB_PASSWORD`):
 
