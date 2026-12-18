@@ -251,6 +251,15 @@ strony *AI model*): po wdrożeniu `scripts/init.sh` (wspólny sekret `MODEL_SECR
 ma tras modelu, a DI Definition działa na własnych ustawieniach AI. Klucz do gatewaya przyjmującego tylko klucz
 (`CI_AI_GATEWAY_KEY` w `env/definition.env`) wpisuje ręcznie ten, kto go dostał od właściciela gatewaya.
 
+Raz, przy modelu organizacji w DI Channels (di-identity od 0.1.47 z klientem `di-channels-model` i rolą
+`di-identity:model-connection-reader` dla `di-channels`, DI Channels od 0.1.17): po wdrożeniu `configure`, potem
+`scripts/suite-secrets.sh` (wspólny sekret `MODEL_SECRET_DI_CHANNELS` ↔ `SUITE_MODEL_SECRET` i
+`SUITE_MODEL_CLIENT_SECRET`; powstają tu, nie w `scripts/init.sh`, bo DI Channels przyjmuje je tylko razem z
+połączeniem z suitą i `SUITE_ORGANIZATION`) i `docker compose up -d identity channels`. Kolejność ma znaczenie: bez
+roli z `configure` DI Channels dostaje 403 przy odczycie połączenia z modelem i wyłącza sugestie oraz podsumowania,
+dopóki odczyt się nie uda. Klucz do gatewaya przyjmującego tylko klucz (`DI_CHANNELS_AI_GATEWAY_KEY` w
+`env/channels.env`) wpisuje ręcznie ten, kto go dostał od właściciela gatewaya.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko

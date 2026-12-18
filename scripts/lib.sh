@@ -23,3 +23,12 @@ env_fill() {
 }
 
 random_hex() { openssl rand -hex "${1:-24}"; }
+
+# shared NAME FILE KEY FILE KEY — one random secret at two ends: whichever end has it already gives it to the other.
+shared() {
+  value="$(env_get "$2" "$3")"
+  [ -n "$value" ] || value="$(env_get "$4" "$5")"
+  [ -n "$value" ] || value="$(random_hex 32)"
+  env_fill "$2" "$3" "$value"
+  env_fill "$4" "$5" "$value"
+}
