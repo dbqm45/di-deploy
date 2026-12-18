@@ -243,6 +243,14 @@ samym `DI_IDENTITY_TAG`; plan w `dbqm45/di-identity` `docs/plan-motyw-logowania.
 który ustawia realmowi `loginTheme: suite`. Do tego czasu strony logowania wyglądają jak dotąd; kolejność jest
 bezpieczna w obie strony.
 
+Raz, przy modelu organizacji (AN14 krok 3: di-identity z klientem `di-definition-model`, DI Definition z trasami
+strony *AI model*): po wdrożeniu `scripts/init.sh` (wspólny sekret `MODEL_SECRET_DI_DEFINITION` ↔
+`CI_SUITE_MODEL_SECRET`), `configure` (klient `di-definition-model` bez ról, audience `di-model-gateway`),
+`scripts/suite-secrets.sh` (`CI_SUITE_MODEL_CLIENT_SECRET` DI Definition) i
+`docker compose up -d identity definition`. Do tego czasu strona *AI model* mówi przy DI Definition, że aplikacja nie
+ma tras modelu, a DI Definition działa na własnych ustawieniach AI. Klucz do gatewaya przyjmującego tylko klucz
+(`CI_AI_GATEWAY_KEY` w `env/definition.env`) wpisuje ręcznie ten, kto go dostał od właściciela gatewaya.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko

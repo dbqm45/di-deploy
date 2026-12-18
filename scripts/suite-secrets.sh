@@ -5,7 +5,8 @@
 # SUITE_CLIENT_SECRET with SUITE_ISSUER; DI Definition (env/definition.env, CI_SUITE_*) and DI Release Control
 # (env/release-control.env, OIDC_*) and Sprintdeck (env/sprintdeck.env, SUITE_*; its issuer from compose.yaml) also
 # with the organization, SUITE_ORGANIZATION from .env; DI Definition also gets
-# CI_PDI_URL (its copy of the suite decisions from pdi's read API, with its own service account). DI Decision's console
+# CI_PDI_URL (its copy of the suite decisions from pdi's read API, with its own service account) and
+# CI_SUITE_MODEL_CLIENT_SECRET (the di-definition-model client, no role, for the organization's model gateway). DI Decision's console
 # (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET, DI Quality (env/quality.env) OIDC_CLIENT_SECRET. Then restart those apps:
 #   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api pdi-console \
 #     sprintdeck quality
@@ -31,6 +32,7 @@ if [ -n "$organization" ]; then
   env_fill env/definition.env CI_SUITE_ORGANIZATION "$organization"
   env_fill env/definition.env CI_SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DEFINITION)"
   env_fill env/definition.env CI_PDI_URL "https://$(env_get .env MCP_DOMAIN)"
+  env_fill env/definition.env CI_SUITE_MODEL_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DEFINITION_MODEL)"
   env_fill env/release-control.env OIDC_ISSUER "$issuer"
   env_fill env/release-control.env OIDC_ORGANIZATION "$organization"
   env_fill env/release-control.env OIDC_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_RELEASE_CONTROL)"
