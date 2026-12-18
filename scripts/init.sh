@@ -14,15 +14,6 @@ for app in identity shipscope shipscope-worker pdi channels definition release-c
   [ -f "env/$app.env" ] || cp "env.example/$app.env" "env/$app.env"
 done
 
-# shared NAME FILE KEY FILE KEY — one random secret at two ends: whichever end has it already gives it to the other.
-shared() {
-  value="$(env_get "$2" "$3")"
-  [ -n "$value" ] || value="$(env_get "$4" "$5")"
-  [ -n "$value" ] || value="$(random_hex 32)"
-  env_fill "$2" "$3" "$value"
-  env_fill "$4" "$5" "$value"
-}
-
 echo "Generated:"
 for key in POSTGRES_PASSWORD KEYCLOAK_DB_PASSWORD IDENTITY_DB_PASSWORD SHIPSCOPE_DB_PASSWORD DEFINITION_DB_PASSWORD \
   RELEASE_CONTROL_DB_PASSWORD QUALITY_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
@@ -45,7 +36,8 @@ shared x env/identity.env CONNECTIONS_SECRET_DI_CHANNELS env/channels.env SUITE_
 shared x env/identity.env OPERATING_MODEL_SECRET_DI_DECISION env/pdi.env PDI_SUITE_ADMIN_SECRET
 # ... and asks DI Definition about the organization's model (AN14): its own pair too.
 shared x env/identity.env MODEL_SECRET_DI_DEFINITION env/definition.env CI_SUITE_MODEL_SECRET
-# ... and DI Channels' notification rules (AC4): again its own pair.
+# ... and DI Channels' notification rules (AC4): again its own pair. (DI Channels' AI model pair comes from
+# scripts/suite-secrets.sh: DI Channels takes it only together with the suite link that script writes.)
 shared x env/identity.env CHANNELS_ADMIN_SECRET_DI_CHANNELS env/channels.env SUITE_ADMIN_SECRET
 # pdi signs what DI Channels and DI Definition check, and checks what DI Definition sends: one secret per pair.
 shared x env/pdi.env PDI_CHANNELS_SIGNING_SECRET env/channels.env PDI_CHANNELS_SIGNING_SECRET
