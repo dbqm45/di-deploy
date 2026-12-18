@@ -10,7 +10,8 @@
 # gets the same for its suggestions and summaries (AN14): SUITE_MODEL_CLIENT_SECRET (the di-channels-model client) and
 # SUITE_MODEL_SECRET, the AI model page's pair with MODEL_SECRET_DI_CHANNELS in env/identity.env, generated here and not
 # in scripts/init.sh because DI Channels takes it only with the suite link and the organization. DI Decision's console
-# (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET, DI Quality (env/quality.env) OIDC_CLIENT_SECRET. Then restart those apps:
+# (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET, DI Quality (env/quality.env) OIDC_CLIENT_SECRET and SUITE_MODEL_CLIENT_SECRET
+# (the di-quality-model client, no role: the gateway token it hands to `qa --assist`, AN14). Then restart those apps:
 #   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api pdi-console \
 #     sprintdeck quality
 set -eu
@@ -29,6 +30,7 @@ env_fill env/channels.env SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_
 env_fill env/channels.env DI_IDENTITY_URL "https://$(env_get .env ID_DOMAIN)"
 env_fill env/pdi.env PDI_SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DECISION)"
 env_fill env/quality.env OIDC_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_QUALITY)"
+env_fill env/quality.env SUITE_MODEL_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_QUALITY_MODEL)"
 organization="$(env_get .env SUITE_ORGANIZATION)"
 if [ -n "$organization" ]; then
   env_fill env/definition.env CI_SUITE_ISSUER "$issuer"
