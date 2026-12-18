@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(ROOT, 'tests', '.tmp-'));
 after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
-const CLIENTS = ['DI_RELEASE', 'DI_CHANNELS', 'DI_CHANNELS_MODEL', 'DI_DECISION', 'DI_QUALITY', 'DI_QUALITY_MODEL', 'DI_DEFINITION', 'DI_DEFINITION_MODEL', 'DI_RELEASE_CONTROL', 'SPRINTDECK'];
+const CLIENTS = ['DI_RELEASE', 'DI_CHANNELS', 'DI_CHANNELS_MODEL', 'DI_DECISION', 'DI_DECISION_MODEL', 'DI_QUALITY', 'DI_QUALITY_MODEL', 'DI_DEFINITION', 'DI_DEFINITION_MODEL', 'DI_RELEASE_CONTROL', 'SPRINTDECK'];
 
 fs.cpSync(path.join(ROOT, 'scripts'), path.join(TMP, 'scripts'), { recursive: true });
 fs.mkdirSync(path.join(TMP, 'bin'));
@@ -43,6 +43,8 @@ test('without an organization: the suite link for DI Channels, but not its AI mo
     const quality = read('env/quality.env');
     assert.strictEqual(quality.OIDC_CLIENT_SECRET, 'secret-of-di_quality');
     assert.strictEqual(quality.SUITE_MODEL_CLIENT_SECRET, 'secret-of-di_quality_model');
+    // DI Decision's receiver too: its organization comes from compose.yaml.
+    assert.strictEqual(read('env/pdi.env').PDI_SUITE_MODEL_CLIENT_SECRET, 'secret-of-di_decision_model');
 });
 
 test('with the organization: the AI model pair equal at both ends and the model client, then a run changes nothing', () => {
