@@ -34,7 +34,8 @@ test('the suite issuer is Caddy inside the network, so apps reach it without lea
     assert.match(service('identity'), /APP_URL_DI_DECISION: https:\/\/\$\{PDI_DOMAIN\}\n/);
     assert.match(service('identity'), /PAGE_URL_DI_DECISION: https:\/\/\$\{DECIDE_DOMAIN\}\n/);
     assert.match(service('identity'), /OIDC_SERVICE_CLIENTS: di-channels,di-decision,di-release,di-definition,di-release-control,sprintdeck,di-quality\n/);
-    assert.match(service('pdi-mcp'), /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/);
+    // pdi takes PDI_SUITE_ISSUER, _ORGANIZATION and _CLIENT_SECRET only together: env/pdi.env holds the secret for all three.
+    for (const name of ['pdi-receiver', 'pdi-mcp']) assert.match(service(name), /PDI_SUITE_ISSUER: https:\/\/\$\{ID_DOMAIN\}\/realms\/suite/, name);
 });
 
 test('the Keycloak admin console is served for the SSH tunnel only', () => {

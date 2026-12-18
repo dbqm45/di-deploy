@@ -267,6 +267,15 @@ nie zależy od `SUITE_ORGANIZATION`, bo organizację wskazuje każde zapytanie) 
 Bez roli DI Quality odpowiada `qa` 503 i `--assist` się zatrzymuje (gdy ustawiony jest `QA_QUALITY_URL`). Klucz do
 gatewaya przyjmującego tylko klucz (`QA_AI_GATEWAY_KEY`) trzyma u siebie ten, kto uruchamia `qa`, nie serwer.
 
+Raz, przy modelu organizacji w drugim przeglądzie tf (di-identity od 0.1.49 z klientem `di-decision-model` i rolą
+`di-identity:model-connection-reader` dla `di-decision`, pdi od `sha-56c20b1` z trasą `GET /model` odbiornika): po
+wdrożeniu `configure`, potem `scripts/suite-secrets.sh` (`PDI_SUITE_MODEL_CLIENT_SECRET` w `env/pdi.env`) i
+`docker compose up -d identity pdi-receiver`. Odbiornik dostaje teraz `PDI_SUITE_ISSUER` z `compose.yaml`, bo pdi
+przyjmuje ustawienia suity tylko w komplecie: na nowym serwerze odbiornik, tak jak konsola, restartuje się,
+dopóki `suite-secrets.sh` nie wpisze `PDI_SUITE_CLIENT_SECRET`. Trasa działa, gdy odbiornik ma `PDI_TF_SIGNING_SECRET`; repozytorium
+z przebiegami tf potrzebuje `PDI_EVENTS_URL=https://<PDI_DOMAIN>` i tego samego sekretu, a klucz do gatewaya
+przyjmującego tylko klucz (`PDI_AI_GATEWAY_KEY`) trzyma ono u siebie, nie serwer.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko

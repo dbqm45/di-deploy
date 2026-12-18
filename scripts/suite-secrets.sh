@@ -10,10 +10,11 @@
 # gets the same for its suggestions and summaries (AN14): SUITE_MODEL_CLIENT_SECRET (the di-channels-model client) and
 # SUITE_MODEL_SECRET, the AI model page's pair with MODEL_SECRET_DI_CHANNELS in env/identity.env, generated here and not
 # in scripts/init.sh because DI Channels takes it only with the suite link and the organization. DI Decision's console
-# (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET, DI Quality (env/quality.env) OIDC_CLIENT_SECRET and SUITE_MODEL_CLIENT_SECRET
+# (env/pdi.env) gets PDI_SUITE_CLIENT_SECRET and PDI_SUITE_MODEL_CLIENT_SECRET (the di-decision-model client, no role:
+# the gateway token pdi's receiver hands to tf's second review, AN14), DI Quality (env/quality.env) OIDC_CLIENT_SECRET and SUITE_MODEL_CLIENT_SECRET
 # (the di-quality-model client, no role: the gateway token it hands to `qa --assist`, AN14). Then restart those apps:
 #   docker compose up -d identity shipscope-web shipscope-worker channels definition release-control-api pdi-console \
-#     sprintdeck quality
+#     sprintdeck quality pdi-receiver
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
@@ -29,6 +30,7 @@ env_fill env/channels.env SUITE_ISSUER "$issuer"
 env_fill env/channels.env SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_CHANNELS)"
 env_fill env/channels.env DI_IDENTITY_URL "https://$(env_get .env ID_DOMAIN)"
 env_fill env/pdi.env PDI_SUITE_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DECISION)"
+env_fill env/pdi.env PDI_SUITE_MODEL_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_DECISION_MODEL)"
 env_fill env/quality.env OIDC_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_QUALITY)"
 env_fill env/quality.env SUITE_MODEL_CLIENT_SECRET "$(env_get env/identity.env SUITE_CLIENT_SECRET_DI_QUALITY_MODEL)"
 organization="$(env_get .env SUITE_ORGANIZATION)"

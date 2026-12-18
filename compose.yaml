@@ -189,6 +189,10 @@ services:
       PDI_REGISTRY_PATH: /data/registry
       PDI_RECEIVER_HOST: 0.0.0.0
       PDI_RECEIVER_PORT: "8787"
+      # The suite settings come as a whole (pdi refuses half of them): the receiver reads the organization's model
+      # connection for tf's second review (GET /model, AN14). Like the console, it restarts until
+      # scripts/suite-secrets.sh has written PDI_SUITE_CLIENT_SECRET (pdi.env above).
+      PDI_SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
       PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
     volumes:
       - pdi-registry:/data/registry
