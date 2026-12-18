@@ -45,6 +45,10 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.strictEqual(read('env/channels.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_CHANNELS);
     assert.match(pdi.PDI_SUITE_ADMIN_SECRET, /^[0-9a-f]{64}$/, 'the operating model pair (AC3)');
     assert.strictEqual(identityEnv.OPERATING_MODEL_SECRET_DI_DECISION, pdi.PDI_SUITE_ADMIN_SECRET);
+    // The AI model page's pair (AN14): its own secret, never the connections one.
+    assert.match(identityEnv.MODEL_SECRET_DI_DEFINITION, /^[0-9a-f]{64}$/);
+    assert.strictEqual(definition.CI_SUITE_MODEL_SECRET, identityEnv.MODEL_SECRET_DI_DEFINITION);
+    assert.notStrictEqual(definition.CI_SUITE_MODEL_SECRET, definition.CI_SUITE_CONNECTIONS_SECRET, 'never the connections secret');
     assert.notStrictEqual(pdi.PDI_SUITE_ADMIN_SECRET, pdi.PDI_SUITE_CONNECTIONS_SECRET, 'never the connections secret');
     assert.match(channels.SUITE_ADMIN_SECRET, /^[0-9a-f]{64}$/, 'the channels settings pair (AC4)');
     assert.strictEqual(identityEnv.CHANNELS_ADMIN_SECRET_DI_CHANNELS, channels.SUITE_ADMIN_SECRET);
