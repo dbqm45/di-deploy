@@ -43,6 +43,7 @@ podpowiedzi zostają na słowach. Potrzebny obraz pdi z `pdi[semantic]` (z `main
 | `scripts/db-init.sh` | uruchamia `init.sql` na działającej bazie po dodaniu aplikacji (sam z siebie działa tylko przy nowym woluminie) |
 | `env.example/` | wzory `.env` (domeny, hasła baz) i `env/<aplikacja>.env` (sekrety każdej aplikacji osobno) |
 | `scripts/init.sh` | tworzy `.env` i `env/` ze wzorów, losuje hasła i klucze, wspólne sekrety par aplikacji (pdi ↔ DI Channels, pdi ↔ DI Definition, DI Channels ↔ DI Definition, pdi ↔ Sprintdeck) i — przy prawdziwych domenach — adresy między aplikacjami oraz adresy powrotu logowania; nigdy nie nadpisuje ustawionej wartości |
+| `scripts/sprintdeck-vault.sh` | sekret organizacji Sprintdecka (`SPRINTDECK_ORG_SECRET`) do Vault jego projektu Supabase; nigdy nie nadpisuje innej wartości |
 | `scripts/suite-secrets.sh` | sekrety klientów z Keycloak do `env/identity.env` i do każdej aplikacji logującej przez suitę (z `SUITE_ORGANIZATION`) |
 | `scripts/smoke.sh` | sprawdza każdą domenę z zewnątrz, także to, co ma NIE być publiczne |
 | `scripts/suite-check.sh`, `scripts/agent-check.mjs` | sprawdzenie całości: stan połączeń z konsoli, DI Release → pdi przez publiczny adres; agent przez MCP (na komputerze właściciela) |
@@ -227,6 +228,20 @@ Raz, przy dodaniu Sprintdecka:
    `https://<SPRINTDECK_DOMAIN>`.
 4. `docker compose up -d identity sprintdeck pdi-console pdi-mcp` (albo workflow Deploy), potem `scripts/smoke.sh`.
 5. W Admin Console: Applications → Sprintdeck włączony, Members → rola Sprintdeck `member` dla osób.
+
+Organizacje (od obrazu z dbqm45/sprintdeck#36, plan `docs/plan-wielodostepnosc.md` w Sprintdecku): osoba wchodzi przez
+suitę jako członek każdej organizacji, w której ma rolę `member`, a pokoje należą do organizacji. Serwer podpisuje jej
+organizacje sekretem `SPRINTDECK_ORG_SECRET` (`env/sprintdeck.env`), a baza sprawdza podpis tą samą wartością z Vault
+projektu (`sprintdeck_org_secret`). Raz, przed takim obrazem:
+
+1. Migracja bazy z repozytorium Sprintdecka (`npx supabase db push --remote`, jego `README.md`, „Wdrożenie”); jest
+   zgodna wstecz, więc może iść przed obrazem.
+2. `scripts/init.sh`: wylosuje `SPRINTDECK_ORG_SECRET`, gdy go nie ma.
+3. `scripts/sprintdeck-vault.sh`: zapyta o connection string projektu (Supabase: Connect → Session pooler; wpisywany
+   bez echa) i zapisze sekret w Vault przez `psql` w obrazie `postgres:16-alpine`. Nie wypisuje żadnej z wartości; gdy
+   w Vault jest już inna, zgłasza to i niczego nie zmienia.
+4. Workflow Deploy z nowym `SPRINTDECK_TAG`. Bez sekretu po którejkolwiek stronie logowanie przez suitę kończy się
+   błędem „failed”, a pokoje bez logowania działają dalej.
 
 ## Aktualizacja
 
