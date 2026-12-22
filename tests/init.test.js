@@ -36,6 +36,11 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.match(pdi.PDI_SPRINTDECK_SECRET, /^[0-9a-f]{64}$/, 'the Sprintdeck room pair');
     assert.strictEqual(read('env/sprintdeck.env').PDI_SPRINTDECK_SECRET, pdi.PDI_SPRINTDECK_SECRET);
     assert.strictEqual(pdi.PDI_SPRINTDECK_URL, '', 'no room before the domain is real');
+    const sprintdeckOrg = read('env/sprintdeck.env').SPRINTDECK_ORG_SECRET;
+    assert.match(sprintdeckOrg, /^[0-9a-f]{64}$/, "Sprintdeck's organization secret, generated here");
+    assert.notStrictEqual(sprintdeckOrg, pdi.PDI_SPRINTDECK_SECRET, 'never the room secret');
+    assert.match(out, /SPRINTDECK_ORG_SECRET → Sprintdeck's Supabase Vault, with scripts\/sprintdeck-vault\.sh/);
+    assert.doesNotMatch(out, new RegExp(sprintdeckOrg), 'the secret itself is never printed');
     const identityEnv = read('env/identity.env');
     assert.match(identityEnv.CONNECTIONS_SECRET_DI_RELEASE, /^[0-9a-f]{64}$/);
     assert.strictEqual(read('env/shipscope.env').SUITE_CONNECTIONS_SECRET, identityEnv.CONNECTIONS_SECRET_DI_RELEASE);
