@@ -159,3 +159,7 @@ test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by 
         assert.match(example, new RegExp(`^${m[1]}=(\\d+\\.\\d+\\.\\d+|sha-[0-9a-f]{40})$`, 'm'), m[1]);
     }
 });
+
+test('Sprintdeck offers only rooms of an organization on the suite server', () => {
+    assert.match(service('sprintdeck'), /^ {6}SPRINTDECK_ANONYMOUS_ROOMS: "0"$/m);
+});

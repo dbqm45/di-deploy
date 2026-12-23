@@ -341,6 +341,10 @@ services:
     environment:
       SUITE_ISSUER: https://${ID_DOMAIN}/realms/suite
       SPRINTDECK_PUBLIC_URL: https://${SPRINTDECK_DOMAIN}
+      # Only rooms of an organization on the suite's server (Sprintdeck plan decision 3): the start page asks for the
+      # suite sign-in instead of offering a room without it. The database refuses those too, once its
+      # private.config.anonymous_rooms is false (README.md, "Sprintdeck").
+      SPRINTDECK_ANONYMOUS_ROOMS: "0"
 
   # --- DI Quality (di-quality): test results and reports of the organization's projects, behind the suite's sign-in;
   # its schema migrates at start. The `qa` command (dbqm45/qa-platform) runs in each project's CI, not here ---

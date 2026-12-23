@@ -243,6 +243,16 @@ projektu (`sprintdeck_org_secret`). Raz, przed takim obrazem:
 4. Workflow Deploy z nowym `SPRINTDECK_TAG`. Bez sekretu po którejkolwiek stronie logowanie przez suitę kończy się
    błędem „failed”, a pokoje bez logowania działają dalej.
 
+Tylko pokoje organizacji (krok 6 tego planu): `compose.yaml` ustawia `SPRINTDECK_ANONYMOUS_ROOMS: "0"`, więc strona
+startowa prosi o logowanie przez suitę zamiast pokoju bez logowania. Bazę przełącza się raz, przed takim wdrożeniem,
+w SQL Editor projektu Supabase Sprintdecka:
+
+1. `select private.assign_suite_rooms('<organizacja>');` przypisuje organizacji dawne pokoje bez organizacji, które
+   założyła osoba zalogowana przez suitę (zwraca ich liczbę).
+2. `update private.config set anonymous_rooms = false;` sprawia, że baza przestaje zakładać pokoje bez organizacji.
+
+Dawne pokoje osób bez logowania zostają bez organizacji i działają dla tych, którzy mają link.
+
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
