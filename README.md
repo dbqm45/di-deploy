@@ -253,6 +253,27 @@ w SQL Editor projektu Supabase Sprintdecka:
 
 Dawne pokoje osób bez logowania zostają bez organizacji i działają dla tych, którzy mają link.
 
+## DI Channels: Slack z konsoli
+
+Od DI Channels 0.1.20 i di-identity 0.1.50 administrator organizacji podłącza przestrzeń Slacka swojej firmy
+przyciskiem „Connect Slack” na stronie *Channels* konsoli (OAuth jednej aplikacji Slack suity, plan
+`docs/plan-wielodostepnosc.md` w dbqm45/di-channels). Przestrzeń z `SLACK_BOT_TOKEN` zostaje przestrzenią organizacji
+domyślnej (`SUITE_ORGANIZATION`). Raz, żeby to włączyć:
+
+1. W ustawieniach aplikacji Slack (api.slack.com/apps): *OAuth & Permissions* → *Redirect URLs* →
+   `https://<CHANNELS_DOMAIN>/slack/oauth/callback`, *Save URLs*; potem *Manage Distribution* → *Activate Public
+   Distribution*. Z *Basic Information* → *App Credentials* weź *Client ID* i *Client Secret*.
+2. Na serwerze `scripts/init.sh`: losuje `DI_CHANNELS_TOKEN_KEY` w `env/channels.env` (pieczętuje tokeny botów
+   podłączonych przestrzeni; po pierwszym podłączeniu nie wolno go zmienić).
+3. W `env/channels.env` wpisz w edytorze `SLACK_CLIENT_ID` i `SLACK_CLIENT_SECRET` oraz, jeśli jest puste,
+   `SLACK_TEAM_ID` (identyfikator `T…` przestrzeni z `SLACK_BOT_TOKEN`; bez niego, gdy inna organizacja się podłączy,
+   przestrzeń ze zmiennych przestaje odpowiadać). `grep -c '^SLACK_TEAM_ID=T' env/channels.env` wypisuje `1`, gdy jest.
+4. `scripts/init.sh` jeszcze raz: dopisuje `DI_CHANNELS_PUBLIC_URL` (`https://<CHANNELS_DOMAIN>`) dopiero przy obu
+   wartościach z kroku 3, bo DI Channels nie startuje z częścią z trzech.
+5. `docker compose up -d channels` i `scripts/smoke.sh`.
+
+Bez kroków 3–5 DI Channels działa jak dotąd, a „Connect Slack” w konsoli kończy się odmową z powodem.
+
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.

@@ -68,6 +68,8 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.match(out, /PDI_TF_SIGNING_SECRET → the repository running tf's phases/);
     assert.doesNotMatch(out, new RegExp(pdi.PDI_TF_SIGNING_SECRET), 'the secret itself is never printed');
     assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
+    assert.match(channels.DI_CHANNELS_TOKEN_KEY, /^[A-Za-z0-9+/]{43}=$/, "DI Channels' sealing key for Slack workspaces");
+    assert.doesNotMatch(out, new RegExp(channels.DI_CHANNELS_TOKEN_KEY.replace(/[+/=]/g, '\\$&')), 'the key itself is never printed');
     assert.match(out, /ShipScope sealing keys: build the images first/);
     assert.doesNotMatch(out, /^Linked:/m, 'no links while the domains are example.com');
     assert.strictEqual(pdi.PDI_CHANNELS_URL, '');
@@ -100,6 +102,7 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.strictEqual(read('env/pdi.env').PDI_SPRINTDECK_URL, 'https://sprintdeck.acme.dev');
     assert.strictEqual(identity.APP_URL_DI_QUALITY, 'https://quality.acme.dev');
     assert.strictEqual(identity.REDIRECT_DI_QUALITY, 'https://quality.acme.dev/callback');
+    assert.strictEqual(read('env/channels.env').DI_CHANNELS_PUBLIC_URL, '', 'no Slack OAuth address without the client id and secret');
 
     const before = Object.fromEntries(fs.readdirSync(path.join(TMP, 'env')).map((f) => [f, fs.readFileSync(path.join(TMP, 'env', f), 'utf8')]));
     const rootBefore = fs.readFileSync(file, 'utf8');
@@ -107,4 +110,19 @@ test('with real domains: the addresses between apps and the sign-in redirects; a
     assert.doesNotMatch(again, /^  [A-Z][A-Z0-9_]+$/m, 'nothing generated or linked the second time');
     assert.strictEqual(fs.readFileSync(file, 'utf8'), rootBefore);
     for (const [f, text] of Object.entries(before)) assert.strictEqual(fs.readFileSync(path.join(TMP, 'env', f), 'utf8'), text, f);
+});
+
+test("DI Channels' Slack OAuth address only once both the client id and the secret are set; never a value replaced", () => {
+    const file = path.join(TMP, 'env', 'channels.env');
+    const set = (key, value) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`));
+    const key = read('env/channels.env').DI_CHANNELS_TOKEN_KEY;
+    set('SLACK_CLIENT_ID', '1234567890.1234567890');
+    run();
+    assert.strictEqual(read('env/channels.env').DI_CHANNELS_PUBLIC_URL, '', 'the id alone would stop DI Channels from starting');
+    set('SLACK_CLIENT_SECRET', 'slack-client-secret');
+    const out = run();
+    const channels = read('env/channels.env');
+    assert.strictEqual(channels.DI_CHANNELS_PUBLIC_URL, `https://${read('.env').CHANNELS_DOMAIN}`);
+    assert.strictEqual(channels.DI_CHANNELS_TOKEN_KEY, key, 'the sealing key never changes');
+    assert.doesNotMatch(out, /slack-client-secret/, 'the secret is never printed');
 });

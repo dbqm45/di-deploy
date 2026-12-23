@@ -30,6 +30,8 @@ env_fill env/pdi.env PDI_TF_SIGNING_SECRET "$(random_hex 32)"
 # Vault, which scripts/sprintdeck-vault.sh puts there (README.md, "Sprintdeck").
 env_fill env/sprintdeck.env SPRINTDECK_ORG_SECRET "$(random_hex 32)"
 env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
+# DI Channels seals the bot tokens of Slack workspaces connected from the Admin Console with this (32 bytes, base64).
+env_fill env/channels.env DI_CHANNELS_TOKEN_KEY "$(openssl rand -base64 32)"
 for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
   env_fill env/definition.env "$key" "$(random_hex 32)"
 done
@@ -85,6 +87,11 @@ if id="$(domain ID_DOMAIN)" && pdi="$(domain PDI_DOMAIN)" && channels="$(domain 
   env_fill env/identity.env APP_URL_DI_DEFINITION "https://$definition"
   # DI Decision's two addresses (its receiver and its console) come from compose.yaml.
   env_fill env/identity.env APP_URL_DI_CHANNELS "https://$channels"
+  # Slack OAuth (the Admin Console's "Connect Slack"): DI Channels takes its address only with the app's client id and
+  # secret, so it is added once a person has set both (README.md, "DI Channels: Slack z konsoli").
+  if [ -n "$(env_get env/channels.env SLACK_CLIENT_ID)" ] && [ -n "$(env_get env/channels.env SLACK_CLIENT_SECRET)" ]; then
+    env_fill env/channels.env DI_CHANNELS_PUBLIC_URL "https://$channels"
+  fi
 fi
 # Sprintdeck: its tile in the app switcher, its sign-in redirect and DI Decision's "Discuss with team" room.
 if sprintdeck="$(domain SPRINTDECK_DOMAIN)"; then
