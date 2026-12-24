@@ -149,23 +149,30 @@ można je zatrzymać: `docker compose stop shipscope-web shipscope-worker channe
 
 ```sh
 docker compose --profile admin run --rm identity-admin org create moja-firma "Moja firma"
+docker compose --profile admin run --rm identity-admin org invite-admin moja-firma
 ```
 
-Domenę organizacji (trzeci argument, np. `twojafirma.pl`) podaj tylko przy kontach Google Workspace: osoby z tej
-domeny trafiają do organizacji same. Konto `@gmail.com` nie ma domeny firmy, więc dodaje się je ręcznie:
+Domenę organizacji (trzeci argument `org create`, np. `twojafirma.pl`) podaj tylko przy kontach Google Workspace:
+osoby z tej domeny trafiają do organizacji same.
 
-1. Zaloguj się raz: `https://id.suite.twojadomena.pl/admin` → logowanie przez Google. Konsola jeszcze Cię nie wpuści
-   (brak roli) — to oczekiwane; ważne, że konto powstało.
-2. Na serwerze:
+`org invite-admin` wypisuje jednorazowy link z rolą `di-admin:admin`, ważny 7 dni, tylko raz i tylko na ekran: nie
+wklejaj go do logów ani zgłoszeń. Kto go otworzy i się zaloguje, zostaje administratorem organizacji, więc wyślij go
+tylko właściwej osobie (albo otwórz sam, gdy to Twoja organizacja). Administrator widzi link na stronie Invitations
+i może go odwołać.
 
-   ```sh
-   docker compose --profile admin run --rm identity-admin org add-member moja-firma <twój e-mail>
-   docker compose --profile admin run --rm identity-admin role grant di-admin:admin <twój e-mail> --org moja-firma
-   scripts/suite-check.sh moja-firma
-   ```
+1. Gdy osoba loguje się przez Google, a klient Google jest w trybie Testing, najpierw dopisz ją do Test users.
+2. Osoba otwiera link, loguje się raz i od razu jest administratorem; „Open your start page” prowadzi do konsoli.
+3. `scripts/suite-check.sh moja-firma`
 
-3. Zaloguj się ponownie w `https://id.suite.twojadomena.pl/admin`, najlepiej w oknie prywatnym przeglądarki: stara
-   sesja konsoli niesie token sprzed dodania do organizacji i pokazuje „Your suite account is in no organization”.
+Zapas, gdy link nie wchodzi w grę: osoba loguje się raz w `https://id.suite.twojadomena.pl/admin` (konsola jej
+jeszcze nie wpuści), a potem na serwerze:
+
+```sh
+docker compose --profile admin run --rm identity-admin org add-member moja-firma <e-mail>
+docker compose --profile admin run --rm identity-admin role grant di-admin:admin <e-mail> --org moja-firma
+```
+
+i loguje się ponownie, najlepiej w oknie prywatnym (stara sesja pokazuje „Your suite account is in no organization”).
 
 Sprawdzenie: Admin Console pokazuje organizację „Moja firma”; strona Applications ma adresy wszystkich aplikacji.
 Role w pozostałych aplikacjach nadajesz od teraz w konsoli (People) albo `role grant`, np.
