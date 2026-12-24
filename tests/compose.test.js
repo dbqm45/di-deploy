@@ -58,6 +58,10 @@ test('ShipScope: migrations once before web and worker, as a non-superuser role;
 
 test('pdi: receiver and MCP share the registry volume; MCP listens beyond loopback only with its public address', () => {
     for (const name of ['pdi-receiver', 'pdi-mcp']) assert.match(service(name), /pdi-registry:\/data\/registry/, name);
+    for (const name of ['pdi-receiver', 'pdi-mcp', 'pdi-console']) {
+        assert.match(service(name), /pdi-registries:\/data\/registries/, name);
+        assert.doesNotMatch(service(name), /PDI_REGISTRIES_PATH/, `${name}: further organizations stay off until pdi's step 7`);
+    }
     assert.match(service('pdi-mcp'), /PDI_MCP_LISTEN: 0\.0\.0\.0/);
     assert.match(service('pdi-mcp'), /PDI_MCP_PUBLIC_URL: https:\/\/\$\{MCP_DOMAIN\}/);
     assert.match(service('pdi-mcp'), /PDI_SERVICE_CLIENTS: di-definition/, 'only DI Definition reads decisions as a service');

@@ -207,6 +207,7 @@ services:
       PDI_SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:?set SUITE_ORGANIZATION in .env}
     volumes:
       - pdi-registry:/data/registry
+      - pdi-registries:/data/registries
 
   pdi-mcp:
     <<: *app
@@ -229,6 +230,7 @@ services:
       PDI_SEMANTIC: "1"
     volumes:
       - pdi-registry:/data/registry
+      - pdi-registries:/data/registries
       - pdi-models:/data/models
     depends_on: [pdi-receiver]
 
@@ -252,6 +254,7 @@ services:
       PDI_SEMANTIC: "1"
     volumes:
       - pdi-registry:/data/registry
+      - pdi-registries:/data/registries
       - pdi-models:/data/models
     depends_on: [pdi-receiver]
 
@@ -387,6 +390,9 @@ volumes:
   db:
   caddy:
   pdi-registry:
+  # The registries of further organizations (pdi docs/plan-wielodostepnosc.md, PDI_REGISTRIES_PATH): mounted and backed
+  # up already, empty until PDI_REGISTRIES_PATH is set, which turns on further organizations (after pdi's step 7).
+  pdi-registries:
   # pdi's embedding model (~240 MB), so a restart does not download it again; not backed up (downloaded again).
   pdi-models:
   definition-data:
