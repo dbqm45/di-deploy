@@ -137,11 +137,19 @@ services:
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # `org invite-admin` writes the invitation to the identity database and prints a link to the console: the
+      # same values as the identity service.
+      DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD}@db:5432/identity
+      DATABASE_SSL: "false"
+      ADMIN_PUBLIC_URL: https://${ID_DOMAIN}
     entrypoint: ["node", "src/cli.ts"]
     # Public JWKs of suite agents for `agent create --key agent-keys/<name>.jwk.json`; private keys never here.
     volumes:
       - ./agent-keys:/app/agent-keys:ro
     networks: [suite]
+    depends_on:
+      db:
+        condition: service_healthy
 
   # --- DI Release (ShipScope): migrations once, then web and worker ---
   shipscope-migrate:
