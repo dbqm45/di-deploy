@@ -110,6 +110,9 @@ podnoś je razem z nim.
 
    `BACKUP_REMOTE` w `.env` (cel rsync, np. Hetzner Storage Box, HETZNER.md krok 11) kopiuje je poza maszynę. Po pierwszej kopii i co
    kwartał: `scripts/restore-check.sh`.
+   Kopię `env/` trzymaj osobno od kopii danych: `backup.sh` jej nie bierze, a jest w niej `PDI_CONNECTIONS_KEY`
+   (`env/pdi.env`, klucz połączeń dalszych organizacji DI Decision). Bez niego `restore-check.sh` nie otworzy tych
+   połączeń i nie da się ich odtworzyć.
 8. **Monitorowanie** (niżej): `ALERT_WEBHOOK_URL` i `MONITOR_PING_URL` w `.env`, `scripts/monitor.sh` w cronie.
 
 ## Sprawdzenie całości

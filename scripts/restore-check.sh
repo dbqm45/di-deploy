@@ -30,9 +30,18 @@ migrations="$(q shipscope "select count(*) from schema_migrations")"
 [ "$(q release_control "select count(*) from _prisma_migrations")" -gt 0 ] || { echo "restore-check: no DI Release Control schema" >&2; exit 1; }
 [ "$(q quality "select count(*) from schema_migrations")" -gt 0 ] || { echo "restore-check: no DI Quality schema" >&2; exit 1; }
 decisions="$(tar -tf "$dir/pdi-registry.tar" | grep -c 'DEC-[0-9]*\.md$' || true)"
-# Backups before the further organizations' volume have no pdi-registries.tar; when there, it must be a readable tar.
+# Backups before the further organizations' volume have no pdi-registries.tar. When there, it must be a readable tar,
+# and every organization's connections file in it must open with PDI_CONNECTIONS_KEY from env/pdi.env (the key is
+# never in the backup): `pdi-records connections check` in a throwaway DI Decision container, on a copy unpacked
+# inside it, never on the running registries. It prints only the number of organizations.
+pdi="no further organizations' registries"
 if [ -f "$dir/pdi-registries.tar" ]; then
   tar -tf "$dir/pdi-registries.tar" > /dev/null || { echo "restore-check: pdi-registries.tar is unreadable" >&2; exit 1; }
+  check='mkdir -p /tmp/check/default /tmp/check/registries && tar -C /tmp/check/registries -xf - && exec pdi-records connections check'
+  pdi="$(docker compose run --rm --no-deps -T -e PDI_REGISTRY_PATH=/tmp/check/default \
+    -e PDI_REGISTRIES_PATH=/tmp/check/registries --entrypoint sh pdi-receiver -c "$check" < "$dir/pdi-registries.tar")" \
+    || { echo "restore-check: further organizations' connections do not open with PDI_CONNECTIONS_KEY" >&2; exit 1; }
+  pdi="DI Decision connections check $pdi"
 fi
 
-echo "restore-check: $dir ok (realm suite, ShipScope at $migrations migrations, DI Definition, DI Release Control and DI Quality schemas, $decisions decisions in the registry)"
+echo "restore-check: $dir ok (realm suite, ShipScope at $migrations migrations, DI Definition, DI Release Control and DI Quality schemas, $decisions decisions in the registry, $pdi)"
