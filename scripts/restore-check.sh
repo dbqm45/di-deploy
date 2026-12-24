@@ -30,5 +30,9 @@ migrations="$(q shipscope "select count(*) from schema_migrations")"
 [ "$(q release_control "select count(*) from _prisma_migrations")" -gt 0 ] || { echo "restore-check: no DI Release Control schema" >&2; exit 1; }
 [ "$(q quality "select count(*) from schema_migrations")" -gt 0 ] || { echo "restore-check: no DI Quality schema" >&2; exit 1; }
 decisions="$(tar -tf "$dir/pdi-registry.tar" | grep -c 'DEC-[0-9]*\.md$' || true)"
+# Backups before the further organizations' volume have no pdi-registries.tar; when there, it must be a readable tar.
+if [ -f "$dir/pdi-registries.tar" ]; then
+  tar -tf "$dir/pdi-registries.tar" > /dev/null || { echo "restore-check: pdi-registries.tar is unreadable" >&2; exit 1; }
+fi
 
 echo "restore-check: $dir ok (realm suite, ShipScope at $migrations migrations, DI Definition, DI Release Control and DI Quality schemas, $decisions decisions in the registry)"

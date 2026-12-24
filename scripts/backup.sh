@@ -30,6 +30,9 @@ for db in keycloak identity shipscope definition release_control quality; do
 done
 # The registry is files (and maybe a git repo): read through the receiver, which mounts the volume.
 docker compose exec -T pdi-receiver tar -C /data/registry -cf - . > "$out/pdi-registry.tar"
+# Further organizations' registries (empty until PDI_REGISTRIES_PATH is set). Their connections file is sealed with
+# PDI_CONNECTIONS_KEY, which stays in env/pdi.env and is never in this folder: keep a copy of env/ elsewhere.
+docker compose exec -T pdi-receiver tar -C /data/registries -cf - . > "$out/pdi-registries.tar"
 echo "backup: $out ($(du -sh "$out" | cut -f1))"
 
 find "$dir" -mindepth 1 -maxdepth 1 -type d -mtime +"$keep_days" -exec rm -rf {} +
