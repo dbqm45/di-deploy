@@ -30,6 +30,9 @@ env_fill env/pdi.env PDI_TF_SIGNING_SECRET "$(random_hex 32)"
 # Vault, which scripts/sprintdeck-vault.sh puts there (README.md, "Sprintdeck").
 env_fill env/sprintdeck.env SPRINTDECK_ORG_SECRET "$(random_hex 32)"
 env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
+# DI Decision seals the connections of further organizations with this (32 bytes, base64); its copy is kept apart from
+# the backups (scripts/backup.sh never takes env/).
+env_fill env/pdi.env PDI_CONNECTIONS_KEY "$(openssl rand -base64 32)"
 # DI Channels seals the bot tokens of Slack workspaces connected from the Admin Console with this (32 bytes, base64).
 env_fill env/channels.env DI_CHANNELS_TOKEN_KEY "$(openssl rand -base64 32)"
 for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
@@ -107,6 +110,7 @@ fi
 
 echo "To copy elsewhere: env/pdi.env PDI_DI_QUALITY_SIGNING_SECRET → the CI that runs DI Quality, as QA_PDI_SIGNING_SECRET"
 echo "To copy elsewhere: env/pdi.env PDI_TF_SIGNING_SECRET → the repository running tf's phases, as the secret PDI_TF_SIGNING_SECRET"
+echo "To copy elsewhere: env/pdi.env PDI_CONNECTIONS_KEY → a safe place apart from the backups (without it DI Decision cannot read further organizations' connections)"
 echo "To copy elsewhere: env/sprintdeck.env SPRINTDECK_ORG_SECRET → Sprintdeck's Supabase Vault, with scripts/sprintdeck-vault.sh"
 echo "To fill in by hand:"
 for pair in ".env ID_DOMAIN" ".env SHIPSCOPE_DOMAIN" ".env PDI_DOMAIN" ".env MCP_DOMAIN" ".env DECIDE_DOMAIN" ".env CHANNELS_DOMAIN" \

@@ -67,6 +67,9 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.notStrictEqual(pdi.PDI_TF_SIGNING_SECRET, pdi.PDI_DI_QUALITY_SIGNING_SECRET, 'one secret per sender');
     assert.match(out, /PDI_TF_SIGNING_SECRET → the repository running tf's phases/);
     assert.doesNotMatch(out, new RegExp(pdi.PDI_TF_SIGNING_SECRET), 'the secret itself is never printed');
+    assert.match(pdi.PDI_CONNECTIONS_KEY, /^[A-Za-z0-9+/]{43}=$/, "DI Decision's key for further organizations' connections");
+    assert.doesNotMatch(out, new RegExp(pdi.PDI_CONNECTIONS_KEY.replace(/[+/=]/g, '\\$&')), 'the key itself is never printed');
+    assert.match(out, /PDI_CONNECTIONS_KEY → a safe place apart from the backups/);
     assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
     assert.match(channels.DI_CHANNELS_TOKEN_KEY, /^[A-Za-z0-9+/]{43}=$/, "DI Channels' sealing key for Slack workspaces");
     assert.doesNotMatch(out, new RegExp(channels.DI_CHANNELS_TOKEN_KEY.replace(/[+/=]/g, '\\$&')), 'the key itself is never printed');
