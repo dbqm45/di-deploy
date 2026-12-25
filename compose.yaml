@@ -127,7 +127,7 @@ services:
       APP_URL_DI_DECISION: https://${PDI_DOMAIN}
       PAGE_URL_DI_DECISION: https://${DECIDE_DOMAIN}
       # The one organization that may use applications marked `singleOrganization` in di-identity's
-      # keycloak/suite.json (DI Definition, DI Decision, and with them DI Channels); empty = every organization.
+      # keycloak/suite.json (DI Decision, until PDI_REGISTRIES_PATH is set); empty = every organization.
       SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:-}
     depends_on:
       db:
