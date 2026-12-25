@@ -35,6 +35,9 @@ env_fill env/shipscope.env TOKEN_ENCRYPTION_KEY "$(openssl rand -base64 32)"
 env_fill env/pdi.env PDI_CONNECTIONS_KEY "$(openssl rand -base64 32)"
 # DI Channels seals the bot tokens of Slack workspaces connected from the Admin Console with this (32 bytes, base64).
 env_fill env/channels.env DI_CHANNELS_TOKEN_KEY "$(openssl rand -base64 32)"
+# DI Quality seals each organization's DI Definition criteria token with this (32 bytes, base64; a new one makes the
+# stored tokens unreadable, and admins store them again).
+env_fill env/quality.env QUALITY_TOKEN_KEY "$(openssl rand -base64 32)"
 for key in CI_ENCRYPTION_KEY CI_ADMIN_TOKEN CI_WEBHOOK_SECRET CI_USAGE_SECRET; do
   env_fill env/definition.env "$key" "$(random_hex 32)"
 done
