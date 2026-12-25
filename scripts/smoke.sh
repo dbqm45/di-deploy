@@ -51,6 +51,13 @@ quality="https://$(env_get .env QUALITY_DOMAIN)"
 check 200 "$quality/health" "DI Quality"
 check 302 "$quality/o/any" "DI Quality pages need a login"
 
+# The model gateway of the suite's organization, when its address is set (with COMPOSE_PROFILES=model-gateway):
+# nothing without a suite token.
+ai="$(env_get .env AI_DOMAIN)"
+if [ -n "$ai" ]; then
+  check 401 "https://$ai/v1/models" "model gateway needs a suite token"
+fi
+
 # The suite's own address, when set: a temporary redirect to the sign-in and the Admin Console.
 root="$(env_get .env ROOT_DOMAIN)"
 if [ -n "$root" ]; then

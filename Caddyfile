@@ -87,6 +87,14 @@
 	}
 }
 
+# The model gateway of the suite's organization (compose.yaml, model-gateway): Envoy checks the suite token and lets
+# only /v1/models and /v1/messages through. Until COMPOSE_PROFILES=model-gateway it is not running: 502.
+{$AI_DOMAIN} {
+	handle {
+		reverse_proxy model-gateway:10000
+	}
+}
+
 # DI Release Control: /api/* straight to the API, so it sees the client address in X-Forwarded-For (the
 # dashboard's nginx would replace it with its own); the rest is the dashboard.
 {$RELEASE_CONTROL_DOMAIN} {

@@ -277,6 +277,54 @@ domyślnej (`SUITE_ORGANIZATION`). Raz, żeby to włączyć:
 
 Bez kroków 3–5 DI Channels działa jak dotąd, a „Connect Slack” w konsoli kończy się odmową z powodem.
 
+## Gateway modelu organizacji suity
+
+Krok 8g [planu modelu AI dla wielu firm](https://github.com/dbqm45/di-identity/blob/main/docs/plan-model-wielu-firm.md):
+gateway tylko organizacji `SUITE_ORGANIZATION`, nie całej suity (inna firma podłącza swój). Usługa `model-gateway` to
+Envoy 1.36 (obraz przypięty skrótem) z konfiguracją z `model-gateway/` i przykładem z
+[`gateway-modelu.md`](https://github.com/dbqm45/di-identity/blob/main/docs/gateway-modelu.md):
+
+- przyjmuje tylko token suity podpisany kluczem z JWKS realmu `suite`, z odbiorcą
+  `di-model-gateway:<SUITE_ORGANIZATION>` (nigdy wspólnym) i `azp` jednego z czterech klientów modelu
+  (`di-definition-model`, `di-channels-model`, `di-quality-model`, `di-decision-model`); token nie idzie dalej;
+- przepuszcza tylko `GET /v1/models` i `POST /v1/messages` do API Anthropic, z kluczem, który ma tylko ten kontener
+  (`env/model-gateway.env`, `ANTHROPIC_API_KEY`); reszta to 404;
+- najwyżej `MODEL_GATEWAY_REQUESTS_PER_MINUTE` zapytań na minutę, wszystkie aplikacje razem (domyślnie 60; powyżej
+  429). Limit kosztów to miesięczny limit wydatków osobnego workspace w Anthropic Console.
+
+Bez `COMPOSE_PROFILES=model-gateway` usługa nie startuje, a `AI_DOMAIN` jest pusty (Caddy obsługuje wtedy tylko
+lokalną nazwę bez certyfikatu publicznego). Włączenie, raz:
+
+1. W Anthropic Console osobny workspace dla suity z miesięcznym limitem wydatków (decyzja 2026-12-25: 50 USD) i klucz
+   API w tym workspace. Klucz wpisuje się tylko na serwerze, nigdy w czacie ani w aplikacjach.
+2. Rekord DNS A dla adresu gatewaya (np. `ai.<domena suity>`) na ten serwer.
+3. Na serwerze: `sh scripts/init.sh` (tworzy `env/model-gateway.env`), klucz w `env/model-gateway.env`, a w `.env`
+   `AI_DOMAIN=<adres>` i `COMPOSE_PROFILES=model-gateway`.
+4. `docker compose up -d caddy model-gateway`, potem `scripts/smoke.sh`: `ok 401 https://<adres>/v1/models`. Kolejne
+   wdrożenia (`scripts/deploy.sh`) uruchamiają go same, bo `docker compose` czyta `COMPOSE_PROFILES` z `.env`.
+5. Admin Console → organizacja suity → **AI model** → *Connect a model*: adres `https://<adres>`, uwierzytelnienie
+   token suity; **Read the model list**, model domyślny (decyzja: `claude-opus-5-5`), **Check the model** w każdej
+   aplikacji.
+
+Wyłączenie: usunąć połączenie na stronie **AI model** (aplikacje wracają do własnych ustawień), potem
+`docker compose stop model-gateway` i usunąć `COMPOSE_PROFILES` z `.env`. Nowy klucz: wpisać go w
+`env/model-gateway.env`, `docker compose up -d --force-recreate model-gateway`, stary unieważnić w Anthropic Console.
+
+Próba (2026-12-25, lokalny Docker, Keycloak z obrazu DI Identity 0.1.59 po `configure`, organizacje `di` i `acme`,
+Caddy z lokalnymi certyfikatami, fikcyjny klucz):
+
+| Żądanie do `https://ai.suite.test` | Wynik |
+|---|---|
+| bez tokenu | 401 `Jwt is missing` |
+| `di-channels-model` i `di-quality-model` z `scope=model-gateway-di`, `GET /v1/models` i `POST /v1/messages` | Anthropic: 401 `invalid x-api-key` (żądanie doszło z kluczem gatewaya) |
+| `di-channels-model` bez zakresu (bez odbiorcy) | 403 `Audiences in Jwt are not allowed` |
+| `di-channels-model` z `scope=model-gateway-acme` | 403 `Audiences in Jwt are not allowed` |
+| token usługowy `di-channels` (odbiorcy usług suity) | 403 `Audiences in Jwt are not allowed` |
+| ważny token, `POST /v1/models` albo `GET /v1/complete` | 404 |
+| limit 3 na minutę: pięć zapytań z tokenem | 401, 401, 401, 429, 429; bez tokenu dalej 401 |
+
+Klucza nie ma w logach; `start.sh` przekazuje go do konfiguracji przez środowisko `awk`, nie przez wiersz poleceń.
+
 ## Aktualizacja
 
 Nowa wersja aplikacji: `*_TAG` w `.env`, potem `docker compose pull && docker compose up -d` i `scripts/smoke.sh`.
@@ -302,7 +350,8 @@ bezpieczna w obie strony.
 
 Raz, przy modelu organizacji (AN14 krok 3: di-identity z klientem `di-definition-model`, DI Definition z trasami
 strony *AI model*): po wdrożeniu `scripts/init.sh` (wspólny sekret `MODEL_SECRET_DI_DEFINITION` ↔
-`CI_SUITE_MODEL_SECRET`), `configure` (klient `di-definition-model` bez ról, audience `di-model-gateway`),
+`CI_SUITE_MODEL_SECRET`), `configure` (klient `di-definition-model` bez ról, od DI Identity 0.1.59 z odbiorcą tylko
+`di-model-gateway:<alias>` organizacji),
 `scripts/suite-secrets.sh` (`CI_SUITE_MODEL_CLIENT_SECRET` DI Definition) i
 `docker compose up -d identity definition`. Do tego czasu strona *AI model* mówi przy DI Definition, że aplikacja nie
 ma tras modelu, a DI Definition działa na własnych ustawieniach AI. Klucz do gatewaya przyjmującego tylko klucz

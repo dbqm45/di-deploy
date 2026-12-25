@@ -29,3 +29,9 @@ services:
   pdi-receiver: *python-ca
   pdi-mcp: *python-ca
   pdi-console: *python-ca
+  # Envoy reads the suite's keys over https: the image's CAs and Caddy's root in one file.
+  model-gateway:
+    environment:
+      MODEL_GATEWAY_JWKS_CA: /rehearsal-ca/bundle.crt
+    volumes:
+      - ./rehearsal/ca/bundle.crt:/rehearsal-ca/bundle.crt:ro

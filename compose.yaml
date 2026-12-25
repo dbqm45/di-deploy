@@ -29,6 +29,9 @@ services:
       RELEASE_CONTROL_DOMAIN: ${RELEASE_CONTROL_DOMAIN:?set RELEASE_CONTROL_DOMAIN in .env}
       SPRINTDECK_DOMAIN: ${SPRINTDECK_DOMAIN:?set SPRINTDECK_DOMAIN in .env}
       QUALITY_DOMAIN: ${QUALITY_DOMAIN:?set QUALITY_DOMAIN in .env}
+      # Optional: the model gateway's address (model-gateway below); a local name with Caddy's own certificate when
+      # it is not set.
+      AI_DOMAIN: ${AI_DOMAIN:-model-gateway.localhost}
       # Optional: the suite's own address, redirected to the sign-in (Caddyfile).
       ROOT_DOMAIN: ${ROOT_DOMAIN:-localhost}
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
@@ -51,6 +54,7 @@ services:
           - "${RELEASE_CONTROL_DOMAIN}"
           - "${SPRINTDECK_DOMAIN}"
           - "${QUALITY_DOMAIN}"
+          - "${AI_DOMAIN:-model-gateway.localhost}"
 
   db:
     image: postgres:16-alpine
@@ -382,6 +386,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # --- The model gateway of the suite's organization (step 8g of docs/plan-model-wielu-firm.md in dbqm45/di-identity):
+  # Envoy lets through only a suite token for di-model-gateway:<SUITE_ORGANIZATION> from one of the suite's model
+  # clients, then calls Anthropic's API with the key only this container has (env/model-gateway.env). Only GET
+  # /v1/models and POST /v1/messages, at most MODEL_GATEWAY_REQUESTS_PER_MINUTE a minute. Off until .env has
+  # COMPOSE_PROFILES=model-gateway (README.md, "Gateway modelu"); the image is pinned by digest ---
+  model-gateway:
+    <<: *app
+    image: envoyproxy/envoy:v1.36.13@sha256:93e25ef06d87a908a1114e8dff9a2b3a3046fbbfda7e644d448d752332633de6
+    profiles: [model-gateway]
+    env_file: env/model-gateway.env
+    environment:
+      ID_DOMAIN: ${ID_DOMAIN}
+      SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:-}
+    entrypoint: ["/bin/sh", "/etc/model-gateway/start.sh"]
+    volumes:
+      # The folder, not the files: a single-file mount keeps the old file after `git pull` replaces it.
+      - ./model-gateway:/etc/model-gateway:ro
 
 networks:
   suite:

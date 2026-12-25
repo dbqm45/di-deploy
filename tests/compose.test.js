@@ -91,7 +91,7 @@ test('channels: its delivery marks live in a volume, so a restart does not send 
 });
 
 test('each app reads only its own env file', () => {
-    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', 'pdi-console': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control', sprintdeck: 'sprintdeck', quality: 'quality' };
+    const own = { identity: 'identity', 'identity-admin': 'identity', 'shipscope-web': 'shipscope', 'pdi-receiver': 'pdi', 'pdi-mcp': 'pdi', 'pdi-console': 'pdi', channels: 'channels', definition: 'definition', 'release-control-api': 'release-control', sprintdeck: 'sprintdeck', quality: 'quality', 'model-gateway': 'model-gateway' };
     for (const [name, app] of Object.entries(own)) {
         const files = [...service(name).matchAll(/env\/([a-z-]+)\.env/g)].map((m) => m[1]);
         assert.deepStrictEqual(files, [app], name);
@@ -162,6 +162,30 @@ test('every app image comes from ghcr.io/dbqm45 with a tag from .env (latest by 
     for (const m of compose.matchAll(/\$\{([A-Z_]+_TAG):-latest\}/g)) {
         assert.match(example, new RegExp(`^${m[1]}=(\\d+\\.\\d+\\.\\d+|sha-[0-9a-f]{40})$`, 'm'), m[1]);
     }
+});
+
+test('the model gateway: off by default, Envoy pinned by digest, its key only in its own env file', () => {
+    const gateway = service('model-gateway');
+    assert.match(gateway, /profiles: \[model-gateway\]/, 'runs only with COMPOSE_PROFILES=model-gateway');
+    assert.match(gateway, /image: envoyproxy\/envoy:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}\n/);
+    assert.match(gateway, /env_file: env\/model-gateway\.env\n/);
+    assert.match(gateway, /- \.\/model-gateway:\/etc\/model-gateway:ro/);
+    for (const name of services.filter((n) => n !== 'model-gateway')) {
+        assert.doesNotMatch(service(name), /model-gateway\.env/, `${name} never reads the provider key`);
+    }
+    const envoy = fs.readFileSync(path.join(ROOT, 'model-gateway', 'envoy.yaml'), 'utf8');
+    // Only the organization's own audience (step 8g of di-identity's model plan), never the shared one.
+    assert.match(envoy, /audiences: \[di-model-gateway:@SUITE_ORGANIZATION@\]/);
+    assert.doesNotMatch(envoy.replace(/^\s*#.*$/gm, ''), /di-model-gateway[^:]/);
+    assert.match(envoy, /forward: false/, 'the suite token goes no further than the gateway');
+    for (const azp of ['di-definition-model', 'di-channels-model', 'di-quality-model', 'di-decision-model']) assert.match(envoy, new RegExp(`exact: ${azp} `), azp);
+    assert.match(envoy, /match: \{ path: \/v1\/models, headers: \[\{ name: ":method", string_match: \{ exact: GET \} \}\] \}/);
+    assert.match(envoy, /match: \{ path: \/v1\/messages, headers: \[\{ name: ":method", string_match: \{ exact: POST \} \}\] \}/);
+    assert.match(envoy, /match: \{ prefix: "\/" \}\n\s+direct_response: \{ status: 404 \}/);
+    assert.doesNotMatch(envoy, /sk-ant-/, 'no key in the repository');
+    const start = fs.readFileSync(path.join(ROOT, 'model-gateway', 'start.sh'), 'utf8');
+    assert.match(start, /ENVIRON\["ANTHROPIC_API_KEY"\]/, 'the key never goes on a command line');
+    assert.doesNotMatch(start, /echo[^\n]*ANTHROPIC_API_KEY/, 'the key is never printed');
 });
 
 test('Sprintdeck offers only rooms of an organization on the suite server', () => {
