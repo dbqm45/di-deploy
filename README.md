@@ -206,7 +206,7 @@ wysyłki: `compose.yaml` ustawia `OIDC_AUTHORIZED_PARTIES: di-quality-cli`, wię
 klienta `di-quality-cli` (jest w realmie od dawna, odbiorca `di-quality`). Wysłać może tylko osoba z rolą DI Quality
 `editor` albo `admin` w organizacji projektu; `configure` nie jest potrzebne.
 
-Od di-quality 0.1.10 organizacja inna niż organizacja suity DI Definition (`CI_SUITE_ORGANIZATION`) czyta kryteria
+Od di-quality 0.1.10 organizacja inna niż organizacja domyślna DI Definition (`CI_SUITE_ORGANIZATION`) czyta kryteria
 własnym tokenem kryteriów: jej admin wystawia go w DI Definition (Settings → Organization tokens, zakres `criteria`)
 i wkleja na stronie organizacji w DI Quality. Usługa trzyma go zaszyfrowany kluczem `QUALITY_TOKEN_KEY` z
 `env/quality.env`. Raz, przed pierwszym workflow Deploy z tą wersją, uruchom na serwerze `scripts/init.sh`: wylosuje
