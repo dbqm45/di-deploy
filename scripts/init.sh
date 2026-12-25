@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 umask 077
 mkdir -p env agent-keys
 [ -f .env ] || cp env.example/root.env .env
-for app in identity shipscope shipscope-worker pdi channels definition release-control sprintdeck quality; do
+for app in identity shipscope shipscope-worker pdi channels definition release-control sprintdeck quality model-gateway; do
   [ -f "env/$app.env" ] || cp "env.example/$app.env" "env/$app.env"
 done
 
