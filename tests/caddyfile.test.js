@@ -55,7 +55,9 @@ test('the suite\'s own address only redirects to the sign-in, temporarily, and i
 test('the model gateway\'s address is optional in compose and never a public name by default', () => {
     const compose = fs.readFileSync(path.join(__dirname, '..', 'compose.yaml'), 'utf8');
     assert.match(compose, /AI_DOMAIN: \$\{AI_DOMAIN:-model-gateway\.localhost\}/);
-    assert.match(compose, /- "\$\{AI_DOMAIN:-model-gateway\.localhost\}"/);
+    // No network alias: inside the suite network the name would be Caddy's private address, which the apps refuse
+    // for a model gateway.
+    assert.doesNotMatch(compose, /^\s+- "\$\{AI_DOMAIN/m);
 });
 
 test('local certificates only through CADDY_GLOBAL_OPTIONS (empty on a server)', () => {

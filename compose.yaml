@@ -54,7 +54,8 @@ services:
           - "${RELEASE_CONTROL_DOMAIN}"
           - "${SPRINTDECK_DOMAIN}"
           - "${QUALITY_DOMAIN}"
-          - "${AI_DOMAIN:-model-gateway.localhost}"
+          # Never AI_DOMAIN: the apps refuse a model gateway at a private address (MODEL_ALLOW_PRIVATE, their SSRF
+          # guard), so they reach it by its public address, the way they would reach another company's gateway.
 
   db:
     image: postgres:16-alpine
