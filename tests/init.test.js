@@ -73,6 +73,10 @@ test('first run: every file, random secrets, shared secrets equal at both ends, 
     assert.match(read('env/shipscope.env').TOKEN_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/);
     assert.match(channels.DI_CHANNELS_TOKEN_KEY, /^[A-Za-z0-9+/]{43}=$/, "DI Channels' sealing key for Slack workspaces");
     assert.doesNotMatch(out, new RegExp(channels.DI_CHANNELS_TOKEN_KEY.replace(/[+/=]/g, '\\$&')), 'the key itself is never printed');
+    const qualityKey = read('env/quality.env').QUALITY_TOKEN_KEY;
+    assert.match(qualityKey, /^[A-Za-z0-9+/]{43}=$/, "DI Quality's sealing key for organizations' criteria tokens");
+    assert.notStrictEqual(qualityKey, channels.DI_CHANNELS_TOKEN_KEY);
+    assert.doesNotMatch(out, new RegExp(qualityKey.replace(/[+/=]/g, '\\$&')), 'the key itself is never printed');
     assert.match(out, /ShipScope sealing keys: build the images first/);
     assert.doesNotMatch(out, /^Linked:/m, 'no links while the domains are example.com');
     assert.strictEqual(pdi.PDI_CHANNELS_URL, '');
