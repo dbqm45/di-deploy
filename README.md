@@ -389,6 +389,12 @@ dopóki `suite-secrets.sh` nie wpisze `PDI_SUITE_CLIENT_SECRET`. Trasa działa, 
 z przebiegami tf potrzebuje `PDI_EVENTS_URL=https://<PDI_DOMAIN>` i tego samego sekretu, a klucz do gatewaya
 przyjmującego tylko klucz (`PDI_AI_GATEWAY_KEY`) trzyma ono u siebie, nie serwer.
 
+Raz, przy uprawnieniach agentów (AN16 krok 2, di-identity od 0.1.62: migracja `008`, rola
+`di-identity:agent-permissions-reader` dla `di-decision`, klient `di-agent-factory-cli` z drugim odbiorcą
+`di-identity` bez ról): po wdrożeniu uruchom `configure`. Bez niego macierz da się ustawić w Admin Console (Agents →
+Permissions), ale `tf update` dostaje 401, a DI Decision 403 przy jej odczycie. Zmiennych i sekretów nie trzeba
+zmieniać.
+
 Raz, przy przejściu na role per organizacja (di-identity od 0.1.23 i aplikacje, które czytają role z
 `organization.<alias>`; plan w `dbqm45/di-identity` `docs/plan-role-per-organizacja.md`): po `docker compose up -d`
 uruchom `configure`, potem `docker compose --profile admin run --rm identity-admin roles migrate`, który tylko
