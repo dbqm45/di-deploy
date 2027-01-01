@@ -147,6 +147,8 @@ services:
       DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD}@db:5432/identity
       DATABASE_SSL: "false"
       ADMIN_PUBLIC_URL: https://${ID_DOMAIN}
+      # `org freeze`, `org delete` and `org unblock` refuse the default organization, so they must know it.
+      SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:-}
     entrypoint: ["node", "src/cli.ts"]
     # Public JWKs of suite agents for `agent create --key agent-keys/<name>.jwk.json`; private keys never here.
     volumes:
