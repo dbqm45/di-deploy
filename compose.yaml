@@ -191,6 +191,8 @@ services:
     environment:
       <<: *shipscope-db
       PUBLIC_BASE_URL: https://${SHIPSCOPE_DOMAIN}
+      # server/scripts/delete-organization.js, run here by the operator, refuses the default organization.
+      SUITE_ORGANIZATION: ${SUITE_ORGANIZATION:-}
     command: ["node", "server/worker.js"]
     depends_on:
       shipscope-migrate:
